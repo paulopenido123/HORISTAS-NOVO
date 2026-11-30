@@ -107,36 +107,7 @@ def api_dora_disponibilidade():
     except ValueError:
         return jsonify({"erro": "data inválida, use o formato YYYY-MM-DD."}), 400
 
-    client = db.get_client()
-    dia_semana = template_service.dia_semana_de(data_str)
-    bloqueios = template_service.listar_bloqueios()
-    reservas = (
-        client.table("reservas").select("hora_inicio,quantidade_horas,periodo,tipo_reserva")
-        .eq("consultorio_id", consultorio_id).eq("data", data_str).neq("status", "cancelada").execute().data
-    )
-    holds = (
-        client.table("matriz_reservas_admin").select("horario")
-        .eq("consultorio_id", consultorio_id).eq("data", data_str).execute().data
-    )
-
-    ocupados = set()
-    for r in reservas:
-        if r.get("tipo_reserva") == "hora" and r.get("hora_inicio"):
-            horarios = template_service.horas_da_reserva_por_hora(
-                str(r["hora_inicio"])[:5], r.get("quantidade_horas") or 1
-            )
-            ocupados.update(horarios)
-        elif r.get("periodo"):
-            ocupados.update(template_service.HORARIOS_POR_PERIODO.get(r["periodo"], []))
-    for h in holds:
-        ocupados.add(str(h["horario"])[:5])
-
-    if template_service.dia_esta_oculto(data_str):
-        return jsonify({"data": data_str, "consultorio_id": consultorio_id, "horarios_livres": []})
-    livres = [
-        h for h in template_service.HORARIOS_DO_DIA
-        if h not in ocupados and not template_service.esta_bloqueado(bloqueios, consultorio_id, dia_semana, h)
-    ]
+    livres = reserva_service.horarios_livres(consultorio_id, data_str)
     return jsonify({"data": data_str, "consultorio_id": consultorio_id, "horarios_livres": livres})
 
 
@@ -189,3 +160,99 @@ def api_dora_reservar():
         "saldo_horas": resultado["saldo_horas"],
         "medico_nome": medico["nome"],
     }), 201
+
+
+# ---------------------------------------------------------------------------
+# v130 -- Agenda simples de médicos horistas (Dora agenda PACIENTES dentro das horas de consultório que o médico reservou).
+# Só vale para médicos com Dora liberada pelo admin E ativada por eles. NÃO existe busca por especialidade: a Dora só
+# encontra o médico quando o paciente diz o nome (/horista/buscar).
+# ---------------------------------------------------------------------------
+from app.services import agenda_horista_service as _ag
+from app.services.agenda_horista_service import AgendaErro as _AgendaErro
+
+
+def _ag_view(view):
+    @wraps(view)
+    def w(*a, **k):
+        try:
+            return view(*a, **k)
+        except _AgendaErro as e:
+            return jsonify({"erro": e.msg, **e.extra}), e.status
+    return w
+
+
+def _body():
+    return request.get_json(silent=True) or {}
+
+
+@api_dora_bp.route("/horista/buscar", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_buscar():
+    """Paciente pediu um médico PELO NOME: devolve (no máximo 3) médicos horistas liberados que batem com o nome."""
+    return jsonify({"medicos": _ag.buscar_por_nome(request.args.get("nome", ""))})
+
+
+@api_dora_bp.route("/horista/horarios", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_horarios():
+    medico_id = request.args.get("medico_id")
+    _ag.medico_disponivel(medico_id)
+    de, ate = request.args.get("de"), request.args.get("ate")
+    try:
+        for v in (de, ate):
+            if v:
+                date.fromisoformat(v)
+    except ValueError:
+        return jsonify({"erro": "datas inválidas, use AAAA-MM-DD."}), 400
+    h = _ag.horarios_livres(medico_id, de, ate)
+    return jsonify({"horarios": [{k: x[k] for k in ("data", "horario", "sala", "andar", "duracao_min")} for x in h[:60]]})
+
+
+@api_dora_bp.route("/horista/agendar", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_agendar():
+    b = _body()
+    return jsonify(_ag.agendar(b.get("medico_id"), b.get("data", ""), b.get("horario", ""),
+                               b.get("paciente_nome", ""), b.get("paciente_telefone", ""))), 201
+
+
+@api_dora_bp.route("/horista/consultas", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_consultas():
+    return jsonify({"consultas": _ag.consultas_do_paciente(request.args.get("paciente_telefone", ""))})
+
+
+@api_dora_bp.route("/horista/cancelar", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_cancelar():
+    b = _body()
+    return jsonify(_ag.cancelar(b.get("consulta_id", ""), b.get("paciente_telefone", "")))
+
+
+@api_dora_bp.route("/horista/remarcar", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_remarcar():
+    b = _body()
+    return jsonify(_ag.remarcar(b.get("consulta_id", ""), b.get("paciente_telefone", ""), b.get("data", ""), b.get("horario", "")))
+
+
+@api_dora_bp.route("/horista/avisos-pendentes", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_avisos():
+    """Consultas canceladas pelo médico ou porque a reserva do consultório caiu: a Dora avisa o paciente e marca como feito."""
+    return jsonify({"avisos": _ag.avisos_pendentes()})
+
+
+@api_dora_bp.route("/horista/avisos/<consulta_id>/feito", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_aviso_feito(consulta_id):
+    _ag.aviso_feito(consulta_id)
+    return jsonify({"ok": True})

@@ -253,6 +253,47 @@ def notificar_recuperacao_senha(nome: str, link_redefinir: str, destinatario: st
     return enviar_email([destinatario], assunto, corpo_html)
 
 
+def notificar_codigo_lana(nome: str, codigo: str, destinatario: str) -> bool:
+    """v129: código para criar nova senha da Lana (assistente de WhatsApp). Só vai para o e-mail já cadastrado."""
+    assunto = "Código para a senha da Lana — Lifemax"
+    corpo_html = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 480px;">
+        <h2 style="color: #1a3c5e;">Código de confirmação</h2>
+        <p>Olá, {_esc(nome)}! Você pediu, pelo WhatsApp, para criar uma nova senha da Lana.</p>
+        <p>Informe este código à Lana:</p>
+        <p style="font-size:30px;font-weight:700;letter-spacing:6px;color:#1a3c5e;margin:12px 0">{_esc(codigo)}</p>
+        <p style="color: #888; font-size: 12px;">O código vale por 15 minutos. Se não foi você, ignore este e-mail:
+        sem o código ninguém consegue criar a senha, e a sua continua a mesma.</p>
+    </div>
+    """
+    return enviar_email([destinatario], assunto, corpo_html)
+
+
+def notificar_consulta_dora(nome_medico: str, acao: str, paciente_nome: str, paciente_tel: str, data: str, horario: str,
+                            sala: str | None, destinatario: str) -> bool:
+    """v130: avisa o médico de cada consulta marcada/remarcada/cancelada pela Dora na agenda dele."""
+    titulos = {"agendada": "Nova consulta marcada pela Dora", "remarcada": "Consulta remarcada pela Dora",
+               "cancelada": "Consulta cancelada pelo paciente (Dora)",
+               "cancelada_sala": "Consulta cancelada: a reserva do consultório foi cancelada"}
+    titulo = titulos.get(acao, "Agenda atualizada pela Dora")
+    d = f"{data[8:10]}/{data[5:7]}/{data[:4]}" if len(data) >= 10 else data
+    corpo_html = f"""
+    <div style="font-family: Arial, sans-serif; max-width: 480px;">
+        <h2 style="color: #1a3c5e;">{_esc(titulo)}</h2>
+        <p>Olá, {_esc(nome_medico)}!</p>
+        <table style="width:100%;border-collapse:collapse">
+          <tr><td style="padding:5px 0;color:#555">Paciente:</td><td style="font-weight:bold">{_esc(paciente_nome)}</td></tr>
+          <tr><td style="padding:5px 0;color:#555">Telefone:</td><td>{_esc(paciente_tel)}</td></tr>
+          <tr><td style="padding:5px 0;color:#555">Data e hora:</td><td style="font-weight:bold">{_esc(d)} às {_esc(horario)}</td></tr>
+          {f'<tr><td style="padding:5px 0;color:#555">Consultório:</td><td>{_esc(sala)}</td></tr>' if sala else ''}
+        </table>
+        <p style="color:#888;font-size:12px;margin-top:14px">Você vê todas as consultas em Meu painel &gt; Consultas da Dora.
+        Para a Dora deixar de agendar para você, desmarque a opção em Meus dados.</p>
+    </div>
+    """
+    return enviar_email([destinatario], f"{titulo} — Lifemax", corpo_html)
+
+
 def notificar_acesso_admin(nome: str, link_criar_senha: str, destinatario: str, perfil: str = "") -> bool:
     assunto = "Seu acesso ao painel administrativo Lifemax"
     corpo_html = f"""

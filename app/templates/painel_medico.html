@@ -406,6 +406,10 @@ if ("serviceWorker" in navigator) {
   </div>
   {% endif %}
 
+  {% if medico.dora_liberada %}
+  <div class="painel" style="padding:14px 16px;margin-bottom:14px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:var(--navy,#0B3A57);text-decoration:none">📅 Consultas de pacientes marcadas pela Dora →</a></div>
+  {% endif %}
+
   {# "Minha agenda" -- cartões no padrão visual de 22/10/2026. #}
   <div class="painel" id="minha-agenda">
     <div class="ag-topo">

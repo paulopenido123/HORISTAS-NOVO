@@ -245,6 +245,34 @@
     <div id="doc-msg" style="font-size:13px;margin-top:10px"></div>
     <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Formatos: PDF, JPG ou PNG, até 4 MB. Os dados são usados só para validar o seu cadastro profissional (LGPD).</p>
   </div>
+  {% if lana_liberada or dora_liberada %}
+  <div class="card" id="card-lana">
+    <h2>Assistentes de WhatsApp</h2>
+    {% if lana_liberada %}
+    <h3 style="font-size:15px;margin:6px 0">Lana — alugar consultórios pelo WhatsApp</h3>
+    <p style="font-size:13px;color:var(--ink-muted);margin-bottom:12px">
+      A Lana é a assistente da Lifemax no WhatsApp. Para alugar consultórios por ela, ela precisa ter certeza de que é você:
+      crie aqui uma senha <strong>só para a Lana</strong> (diferente da senha do site). Ela conversa com você pelo telefone cadastrado em Dados pessoais.
+    </p>
+    <div style="font-size:13.5px;font-weight:600;margin-bottom:10px">{% if lana_definida %}✅ Senha da Lana já cadastrada. Você pode trocar abaixo.{% else %}⚠️ Senha da Lana ainda não cadastrada.{% endif %}</div>
+    <label for="lana-site" style="font-size:13px">Sua senha do site (para confirmar que é você)</label>
+    <input type="password" id="lana-site" autocomplete="current-password" style="width:100%;margin:4px 0 10px">
+    <label for="lana-nova" style="font-size:13px">Nova senha da Lana (mínimo 6 caracteres)</label>
+    <input type="password" id="lana-nova" autocomplete="new-password" style="width:100%;margin:4px 0 10px">
+    <label for="lana-conf" style="font-size:13px">Repita a senha da Lana</label>
+    <input type="password" id="lana-conf" autocomplete="new-password" style="width:100%;margin:4px 0 10px">
+    <button type="button" class="btn" id="btn-lana">Salvar senha da Lana</button>
+    <div id="lana-msg" style="font-size:13px;margin-top:10px"></div>
+    <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Se esquecer, a Lana pode enviar um código para o seu e-mail cadastrado (nunca para outro) e você cria uma nova senha.</p>
+    {% endif %}
+    {% if dora_liberada %}
+    <h3 style="font-size:15px;margin:16px 0 6px">Dora — agenda dos seus pacientes</h3>
+    <label style="font-size:13.5px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="dora-ativa" {{ 'checked' if dora_ativa }} style="margin-top:3px">
+      <span>Permitir que a Dora (assistente de WhatsApp dos pacientes) agende, remarque e cancele consultas na minha agenda. Você recebe um e-mail a cada agendamento feito por ela. Desmarcado, ela não agenda nada para você.</span></label>
+    <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
+    {% endif %}
+  </div>
+  {% endif %}
 </div>
 
 <div class="modal-overlay" id="modal-parabens">
@@ -488,6 +516,26 @@ document.querySelectorAll('#link-sair, #link-voltar, .nav-inf a').forEach(_autoS
   btn.addEventListener('click', enviar);
   window.__doc = { enviado: () => enviado, enviarEscolhido: async () => (inp.files.length ? await enviar() : false) };
 })();
+</script>
+<script>
+{% if lana_liberada or dora_liberada %}
+var _bl = document.getElementById('btn-lana'); if (_bl) _bl.addEventListener('click', async function () {
+  const msg = document.getElementById('lana-msg'); msg.style.color = '#555'; msg.textContent = 'Salvando...';
+  try {
+    const r = await fetch('/api/perfil/senha-lana', {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify({senha_site: document.getElementById('lana-site').value, nova_senha: document.getElementById('lana-nova').value, confirmacao: document.getElementById('lana-conf').value})});
+    const j = await r.json();
+    if (r.ok) { msg.style.color = '#0B7B45'; msg.textContent = '✅ ' + j.resultado; ['lana-site','lana-nova','lana-conf'].forEach(i => document.getElementById(i).value = ''); }
+    else { msg.style.color = '#B33'; msg.textContent = j.erro || 'Não foi possível salvar.'; }
+  } catch (e) { msg.style.color = '#B33'; msg.textContent = 'Falha de conexão. Tente de novo.'; }
+});
+var _da = document.getElementById('dora-ativa'); if (_da) _da.addEventListener('change', async function () {
+  const msg = document.getElementById('dora-msg');
+  try { const r = await fetch('/api/perfil/dora', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ativa: _da.checked})});
+    const j = await r.json(); msg.style.color = r.ok ? '#0B7B45' : '#B33'; msg.textContent = r.ok ? (_da.checked ? '✅ Dora liberada para agendar na sua agenda.' : 'Dora desativada.') : (j.erro || 'Erro'); if (!r.ok) _da.checked = !_da.checked;
+  } catch (e) { msg.style.color = '#B33'; msg.textContent = 'Falha de conexão.'; _da.checked = !_da.checked; }
+});
+{% endif %}
 </script>
 </body>
 </html>

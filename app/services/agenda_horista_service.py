@@ -1,0 +1,254 @@
+"""
+AGENDA SIMPLES do médico horista (v130, pedido do Paulo em 26/11/2026).
+
+- Só existe para médicos com Dora LIBERADA pelo admin (dora_liberada) E ATIVADA pelo próprio médico (dora_ativa).
+- A Dora só marca consulta DENTRO das horas de consultório que o médico já reservou (reservas não canceladas, de hoje em
+  diante). Cada hora é dividida em janelas de `horista_duracao_consulta_min` (padrão 30 min).
+- A Dora NÃO lista médicos por especialidade: só acha um médico quando o paciente diz o nome (busca com mínimo de 4 letras,
+  no máximo 3 resultados). Quem oferece médicos por especialidade continua sendo o Lifedoctor.
+- Todo agendamento/cancelamento/remarcação gera e-mail ao médico.
+- Se a reserva do consultório é cancelada, as consultas dela são canceladas e ficam "aviso pendente" para a Dora avisar o paciente.
+"""
+from datetime import datetime, timedelta, date as _date
+import psycopg2.errors
+from app.services import supabase_client as db
+from app.services import telefone_utils, template_service
+
+MAX_DIAS_A_FRENTE = 60
+MAX_CONSULTAS_FUTURAS_POR_TELEFONE = 3
+
+
+class AgendaErro(Exception):
+    def __init__(self, msg, status=400, extra=None):
+        super().__init__(msg)
+        self.msg, self.status, self.extra = msg, status, extra or {}
+
+
+def agora_brt() -> datetime:
+    return datetime.utcnow() - timedelta(hours=3)
+
+
+def _s(v, n=None):
+    t = str(v) if v is not None else ""
+    return t[:n] if n else t
+
+
+def medico_disponivel(medico_id: str) -> dict:
+    """Médico com Dora liberada pelo admin e ativada por ele; senão, erro genérico (não revela o motivo)."""
+    m = db.get_medico_by_id(medico_id) if medico_id else None
+    if not m or not m.get("dora_liberada") or not m.get("dora_ativa") or m.get("autorizado") is False:
+        raise AgendaErro("Este médico não tem agenda disponível por aqui.", 404, {"codigo": "indisponivel"})
+    return m
+
+
+def buscar_por_nome(nome: str) -> list[dict]:
+    nome = " ".join((nome or "").split())
+    if len(nome) < 4:
+        raise AgendaErro("Informe pelo menos 4 letras do nome do médico.")
+    achados = (db.get_client().table("medicos").select("id,nome").ilike("nome", f"%{nome}%")
+               .eq("dora_liberada", True).eq("dora_ativa", True).limit(3).execute().data)
+    saida = []
+    for m in achados:
+        try:
+            tem = bool(horarios_livres(m["id"], limite=1))
+        except Exception:
+            tem = False
+        saida.append({"id": m["id"], "nome": m["nome"], "tem_horarios": tem})
+    return saida
+
+
+def _horas_da_reserva(r: dict) -> list[str]:
+    if r.get("tipo_reserva") == "hora" and r.get("hora_inicio"):
+        return template_service.horas_da_reserva_por_hora(_s(r["hora_inicio"], 5), r.get("quantidade_horas") or 1)
+    if r.get("periodo"):
+        return list(template_service.HORARIOS_POR_PERIODO.get(r["periodo"], []))
+    return []
+
+
+def _janelas(hora: str, duracao: int) -> list[str]:
+    h, m = int(hora[:2]), int(hora[3:5])
+    base = h * 60 + m
+    return [f"{(base + k) // 60:02d}:{(base + k) % 60:02d}" for k in range(0, 60, duracao)]
+
+
+def horarios_livres(medico_id: str, de: str | None = None, ate: str | None = None, limite: int | None = None) -> list[dict]:
+    """Janelas livres dentro das reservas de consultório do médico (ordenadas). Não valida dora_ativa (quem chama valida)."""
+    agora = agora_brt()
+    hoje = agora.date()
+    d0 = max(_date.fromisoformat(de), hoje) if de else hoje
+    d1 = min(_date.fromisoformat(ate), hoje + timedelta(days=MAX_DIAS_A_FRENTE)) if ate else hoje + timedelta(days=30)
+    if d1 < d0:
+        return []
+    c = db.get_client()
+    med = c.table("medicos").select("horista_duracao_consulta_min").eq("id", medico_id).execute().data
+    dur = int((med[0].get("horista_duracao_consulta_min") if med else None) or 30)
+    dur = min(60, max(10, dur))
+    reservas = (c.table("reservas").select("id,consultorio_id,data,periodo,tipo_reserva,hora_inicio,quantidade_horas,status")
+                .eq("medico_id", medico_id).neq("status", "cancelada")
+                .gte("data", d0.isoformat()).lte("data", d1.isoformat()).order("data").execute().data)
+    if not reservas:
+        return []
+    ocupados = {(_s(x["data"], 10), _s(x["horario"], 5)) for x in
+                c.table("consultas_horista").select("data,horario").eq("medico_id", medico_id).eq("status", "agendada")
+                .gte("data", d0.isoformat()).lte("data", d1.isoformat()).execute().data}
+    cons = {x["id"]: x for x in c.table("consultorios").select("id,nome,andar").execute().data}
+    saida = []
+    for r in reservas:
+        dia = _s(r["data"], 10)
+        for hora in _horas_da_reserva(r):
+            for j in _janelas(hora, dur):
+                if dia == hoje.isoformat() and j <= agora.strftime("%H:%M"):
+                    continue
+                if (dia, j) in ocupados:
+                    continue
+                co = cons.get(r["consultorio_id"], {})
+                saida.append({"data": dia, "horario": j, "reserva_id": r["id"], "consultorio_id": r["consultorio_id"],
+                              "sala": co.get("nome"), "andar": co.get("andar"), "duracao_min": dur})
+    saida.sort(key=lambda x: (x["data"], x["horario"]))
+    return saida[:limite] if limite else saida
+
+
+def _validar_paciente(nome, telefone):
+    nome = " ".join((nome or "").split())
+    tel = telefone_utils.normalizar_telefone(telefone)
+    if len(nome) < 3:
+        raise AgendaErro("Informe o nome do paciente.")
+    if not tel or len(tel) < 12:
+        raise AgendaErro("Informe o telefone do paciente com DDD.")
+    return nome, tel
+
+
+def _enviar_email_medico(medico: dict, acao: str, paciente_nome: str, paciente_tel: str, data: str, horario: str, sala: str | None):
+    try:
+        if medico.get("email"):
+            from app.services import email_service
+            email_service.notificar_consulta_dora(medico["nome"], acao, paciente_nome, paciente_tel, data, horario, sala, medico["email"])
+    except Exception as e:
+        print(f"[agenda_horista] e-mail ao médico falhou: {e}", flush=True)
+
+
+def agendar(medico_id: str, data: str, horario: str, paciente_nome: str, paciente_telefone: str) -> dict:
+    med = medico_disponivel(medico_id)
+    nome, tel = _validar_paciente(paciente_nome, paciente_telefone)
+    try:
+        _date.fromisoformat(data)
+    except ValueError:
+        raise AgendaErro("data inválida, use AAAA-MM-DD.")
+    horario = _s(horario, 5)
+    futuras = (db.get_client().table("consultas_horista").select("id").eq("paciente_telefone", tel)
+               .eq("status", "agendada").gte("data", agora_brt().date().isoformat()).execute().data)
+    if len(futuras) >= MAX_CONSULTAS_FUTURAS_POR_TELEFONE:
+        raise AgendaErro("Esse telefone já tem o máximo de consultas futuras marcadas.", 429, {"codigo": "limite_paciente"})
+    livre = next((h for h in horarios_livres(medico_id, data, data) if h["horario"] == horario), None)
+    if not livre:
+        raise AgendaErro("Esse horário não está disponível na agenda do médico.", 409, {"codigo": "horario_indisponivel"})
+    try:
+        r = db.get_client().table("consultas_horista").insert({
+            "medico_id": medico_id, "reserva_id": livre["reserva_id"], "consultorio_id": livre["consultorio_id"],
+            "data": data, "horario": horario, "duracao_min": livre["duracao_min"],
+            "paciente_nome": nome, "paciente_telefone": tel, "origem": "dora"}).execute().data[0]
+    except psycopg2.errors.UniqueViolation:
+        raise AgendaErro("Esse horário acabou de ser ocupado.", 409, {"codigo": "horario_indisponivel"})
+    _enviar_email_medico(med, "agendada", nome, tel, data, horario, livre.get("sala"))
+    return {"consulta": _fmt(r, med["nome"], livre.get("sala"), livre.get("andar"))}
+
+
+def _fmt(r: dict, medico_nome: str, sala=None, andar=None) -> dict:
+    return {"id": r["id"], "medico": medico_nome, "data": _s(r["data"], 10), "horario": _s(r["horario"], 5),
+            "duracao_min": r.get("duracao_min"), "paciente_nome": r["paciente_nome"], "sala": sala, "andar": andar,
+            "status": r["status"]}
+
+
+def consultas_do_paciente(telefone: str) -> list[dict]:
+    tel = telefone_utils.normalizar_telefone(telefone)
+    if not tel:
+        raise AgendaErro("Informe o telefone do paciente.")
+    c = db.get_client()
+    hoje = agora_brt().date().isoformat()
+    linhas = (c.table("consultas_horista").select("*").eq("paciente_telefone", tel).eq("status", "agendada")
+              .gte("data", hoje).order("data").order("horario").execute().data)
+    saida = []
+    for r in linhas:
+        m = db.get_medico_by_id(r["medico_id"]) or {}
+        co = c.table("consultorios").select("nome,andar").eq("id", r["consultorio_id"]).execute().data if r.get("consultorio_id") else []
+        saida.append(_fmt(r, m.get("nome", ""), (co[0]["nome"] if co else None), (co[0]["andar"] if co else None)))
+    return saida
+
+
+def _consulta_do_paciente(consulta_id: str, telefone: str) -> dict:
+    tel = telefone_utils.normalizar_telefone(telefone)
+    r = db.get_client().table("consultas_horista").select("*").eq("id", consulta_id).execute().data
+    if not r or not tel or r[0]["paciente_telefone"] != tel or r[0]["status"] != "agendada":
+        raise AgendaErro("Consulta não encontrada para este telefone.", 404)
+    return r[0]
+
+
+def cancelar(consulta_id: str, telefone: str) -> dict:
+    r = _consulta_do_paciente(consulta_id, telefone)
+    med = db.get_medico_by_id(r["medico_id"]) or {}
+    db.get_client().table("consultas_horista").update(
+        {"status": "cancelada", "cancelado_por": "paciente", "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
+    _enviar_email_medico(med, "cancelada", r["paciente_nome"], r["paciente_telefone"], _s(r["data"], 10), _s(r["horario"], 5), None)
+    return {"cancelada": True}
+
+
+def remarcar(consulta_id: str, telefone: str, data: str, horario: str) -> dict:
+    r = _consulta_do_paciente(consulta_id, telefone)
+    med = medico_disponivel(r["medico_id"])
+    horario = _s(horario, 5)
+    livre = next((h for h in horarios_livres(r["medico_id"], data, data) if h["horario"] == horario), None)
+    if not livre:
+        raise AgendaErro("Esse horário não está disponível na agenda do médico.", 409, {"codigo": "horario_indisponivel"})
+    try:
+        db.get_client().table("consultas_horista").update({
+            "data": data, "horario": horario, "reserva_id": livre["reserva_id"], "consultorio_id": livre["consultorio_id"],
+            "duracao_min": livre["duracao_min"], "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
+    except psycopg2.errors.UniqueViolation:
+        raise AgendaErro("Esse horário acabou de ser ocupado.", 409, {"codigo": "horario_indisponivel"})
+    _enviar_email_medico(med, "remarcada", r["paciente_nome"], r["paciente_telefone"], data, horario, livre.get("sala"))
+    novo = db.get_client().table("consultas_horista").select("*").eq("id", r["id"]).execute().data[0]
+    return {"consulta": _fmt(novo, med["nome"], livre.get("sala"), livre.get("andar"))}
+
+
+def cancelar_pelo_medico(consulta_id: str, medico_id: str) -> None:
+    r = db.get_client().table("consultas_horista").select("*").eq("id", consulta_id).eq("medico_id", medico_id).execute().data
+    if not r or r[0]["status"] != "agendada":
+        raise AgendaErro("Consulta não encontrada.", 404)
+    db.get_client().table("consultas_horista").update(
+        {"status": "cancelada", "cancelado_por": "medico", "aviso_paciente_pendente": True,
+         "atualizado_em": datetime.utcnow().isoformat()}).eq("id", consulta_id).execute()
+
+
+def cancelar_por_reserva(reserva_id: str) -> int:
+    """Chamado quando a reserva do consultório é cancelada: cancela as consultas dela e deixa o aviso ao paciente pendente."""
+    c = db.get_client()
+    linhas = c.table("consultas_horista").select("*").eq("reserva_id", reserva_id).eq("status", "agendada").execute().data
+    for r in linhas:
+        c.table("consultas_horista").update({"status": "cancelada", "cancelado_por": "sala", "aviso_paciente_pendente": True,
+                                              "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
+        med = db.get_medico_by_id(r["medico_id"]) or {}
+        _enviar_email_medico(med, "cancelada_sala", r["paciente_nome"], r["paciente_telefone"], _s(r["data"], 10), _s(r["horario"], 5), None)
+    return len(linhas)
+
+
+def avisos_pendentes() -> list[dict]:
+    c = db.get_client()
+    linhas = c.table("consultas_horista").select("*").eq("aviso_paciente_pendente", True).order("atualizado_em").limit(50).execute().data
+    saida = []
+    for r in linhas:
+        m = db.get_medico_by_id(r["medico_id"]) or {}
+        saida.append({"id": r["id"], "paciente_nome": r["paciente_nome"], "paciente_telefone": r["paciente_telefone"],
+                      "medico": m.get("nome", ""), "data": _s(r["data"], 10), "horario": _s(r["horario"], 5),
+                      "motivo": "O consultório do médico não está mais disponível nesse horário." if r.get("cancelado_por") == "sala"
+                      else "O médico cancelou a consulta."})
+    return saida
+
+
+def aviso_feito(consulta_id: str) -> None:
+    db.get_client().table("consultas_horista").update({"aviso_paciente_pendente": False}).eq("id", consulta_id).execute()
+
+
+def listar_do_medico(medico_id: str) -> list[dict]:
+    desde = (agora_brt().date() - timedelta(days=30)).isoformat()
+    return (db.get_client().table("consultas_horista").select("*").eq("medico_id", medico_id)
+            .gte("data", desde).order("data").order("horario").execute().data)

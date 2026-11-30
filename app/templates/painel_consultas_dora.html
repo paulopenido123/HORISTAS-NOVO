@@ -1,0 +1,23 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}"><title>Consultas da Dora — Lifemax</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any"><link rel="stylesheet" href="/static/css/base-mobile.css">
+<style>body{margin:0;background:#F5F8FA;font-family:Inter,Arial,sans-serif;color:#102A43}.w{max-width:760px;margin:auto;padding:18px 16px 90px}
+.c{background:#fff;border:1px solid #e3ebef;border-radius:14px;padding:14px 16px;margin-bottom:10px;display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.c.cancelada{opacity:.55}.h{font-weight:800;font-size:16px}.m{color:#62788A;font-size:13px}button{padding:8px 14px;border:0;border-radius:8px;background:#c95050;color:#fff;font-weight:700;cursor:pointer}
+a.v{color:#0B3A57;font-weight:700;text-decoration:none}.aviso{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0}</style></head><body><div class="w">
+<p><a class="v" href="{{ url_for('medico_painel.painel') }}">← Voltar ao painel</a></p>
+<h2 style="margin:6px 0">Consultas da Dora</h2>
+<p class="m">Pacientes que a Dora marcou dentro das horas de consultório que você reservou. Você recebe um e-mail a cada marcação.</p>
+{% if not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> para você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>{% endif %}
+{% for c in consultas %}
+<div class="c {{ 'cancelada' if c.status == 'cancelada' }}"><div>
+  <div class="h">{{ c.data_s[8:10] }}/{{ c.data_s[5:7] }}/{{ c.data_s[:4] }} às {{ c.hora_s }}{% if c.status == 'cancelada' %} — cancelada{% endif %}</div>
+  <div>{{ c.paciente_nome }} · {{ c.paciente_telefone }}</div><div class="m">{{ c.sala or '' }}</div></div>
+  {% if c.futura %}<button type="button" onclick="cancelar('{{ c.id }}')">Cancelar consulta</button>{% endif %}</div>
+{% else %}<div class="c"><span class="m">Nenhuma consulta marcada pela Dora ainda.</span></div>{% endfor %}
+</div><script>
+async function cancelar(id){ if(!confirm('Cancelar esta consulta? A Dora avisará o paciente.')) return;
+ const t=document.querySelector('meta[name=csrf-token]').content;
+ const r=await fetch('/api/consultas-dora/'+id+'/cancelar',{method:'POST',headers:{'X-CSRFToken':t,'Content-Type':'application/json'},body:'{}'});
+ const j=await r.json(); if(r.ok) location.reload(); else alert(j.erro||'Não foi possível cancelar.'); }
+</script></body></html>

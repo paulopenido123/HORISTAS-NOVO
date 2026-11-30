@@ -221,7 +221,10 @@ def pagina_dados_pessoais():
     from app.services import documentos_medico_service as docs_medico
     return render_template("painel_dados_pessoais.html", medico=medico, exige_obrigatorios=reserva_service.exige_dados_pessoais(medico),
                             cadastro_completo_inicial=cadastro_completo_inicial,
-                            documento=docs_medico.obter_info(medico["id"]))
+                            documento=docs_medico.obter_info(medico["id"]),
+                            lana_definida=bool(medico.get("lana_senha_hash")),
+                            lana_liberada=bool(medico.get("lana_liberada")), dora_liberada=bool(medico.get("dora_liberada")),
+                            dora_ativa=bool(medico.get("dora_ativa")))
 
 
 @medico_painel_bp.route("/api/perfil/contrato/enviar", methods=["POST"])
@@ -293,6 +296,76 @@ def enviar_documento_medico():
     except Exception as e:
         print(f"[documento_medico] Aviso aos admins falhou: {e}")
     return jsonify({"resultado": "Documento enviado com sucesso.", "nome_arquivo": info["nome_arquivo"]})
+
+
+@medico_painel_bp.route("/api/perfil/senha-lana", methods=["POST"])
+@requer_login_medico
+def salvar_senha_lana():
+    """v129: o médico cria/troca a 'senha da Lana' (WhatsApp). Exige a senha do site para confirmar que é ele."""
+    from app.services import lana_service, auth_service
+    body = request.get_json(force=True) or {}
+    m = db.get_medico_by_id(medico_logado_id())
+    if not m.get("lana_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    if not auth_service.verificar_senha(body.get("senha_site", ""), m.get("senha_hash")):
+        return jsonify({"erro": "Senha do site incorreta."}), 400
+    nova = body.get("nova_senha", "")
+    if nova != body.get("confirmacao", ""):
+        return jsonify({"erro": "A confirmação não confere com a senha da Lana."}), 400
+    if not (m.get("telefone") or "").strip():
+        return jsonify({"erro": "Cadastre seu telefone (WhatsApp) em Dados pessoais antes: a Lana identifica você por ele."}), 400
+    try:
+        lana_service.definir_senha(m["id"], nova)
+    except lana_service.LanaErro as e:
+        return jsonify({"erro": e.msg}), 400
+    return jsonify({"resultado": "Senha da Lana salva."})
+
+
+@medico_painel_bp.route("/painel/consultas-dora")
+@requer_login_medico
+@requer_termo_aceito
+def pagina_consultas_dora():
+    """v130: agenda simples de pacientes marcados pela Dora. Só existe para quem o admin liberou a Dora (senão, 404)."""
+    from flask import abort
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_liberada"):
+        abort(404)
+    consultas = ag.listar_do_medico(medico["id"])
+    cons = {c["id"]: c for c in db.get_client().table("consultorios").select("id,nome,andar").execute().data}
+    hoje = ag.agora_brt().date().isoformat()
+    for c in consultas:
+        c["sala"] = (cons.get(c.get("consultorio_id")) or {}).get("nome")
+        c["data_s"] = str(c["data"])[:10]
+        c["hora_s"] = str(c["horario"])[:5]
+        c["futura"] = c["data_s"] >= hoje and c["status"] == "agendada"
+    return render_template("painel_consultas_dora.html", medico=medico, consultas=consultas)
+
+
+@medico_painel_bp.route("/api/consultas-dora/<consulta_id>/cancelar", methods=["POST"])
+@requer_login_medico
+def cancelar_consulta_dora(consulta_id):
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    try:
+        ag.cancelar_pelo_medico(consulta_id, medico["id"])
+    except ag.AgendaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+    return jsonify({"resultado": "Consulta cancelada. A Dora avisará o paciente."})
+
+
+@medico_painel_bp.route("/api/perfil/dora", methods=["POST"])
+@requer_login_medico
+def salvar_opcao_dora():
+    """v129: o médico (só se o admin liberou a Dora) escolhe se quer que a Dora agende/remarque/cancele consultas dele."""
+    m = db.get_medico_by_id(medico_logado_id())
+    if not m.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    ativa = bool((request.get_json(force=True) or {}).get("ativa"))
+    db.get_client().table("medicos").update({"dora_ativa": ativa}).eq("id", m["id"]).execute()
+    return jsonify({"resultado": "Opção salva.", "ativa": ativa})
 
 
 @medico_painel_bp.route("/api/perfil/dados-pessoais", methods=["POST"])

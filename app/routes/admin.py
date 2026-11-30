@@ -970,6 +970,28 @@ def ver_documento_cliente(medico_id):
     return resposta
 
 
+@admin_bp.route('/clientes/<medico_id>/assistentes', methods=['POST'])
+@_admin_total
+def assistentes_cliente(medico_id):
+    """v129: o administrador libera/bloqueia a Lana e a Dora para um médico (todos começam bloqueados)."""
+    medico = db.get_medico_by_id(medico_id)
+    if not medico:
+        flash('Cliente não encontrado.', 'erro')
+        return redirect(url_for('admin.clientes'))
+    quem = request.form.get('quem')
+    if quem not in ('lana', 'dora'):
+        flash('Opção inválida.', 'erro')
+        return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
+    liberar = request.form.get('liberar') == '1'
+    upd = {f'{quem}_liberada': liberar}
+    if quem == 'dora' and not liberar:
+        upd['dora_ativa'] = False
+    db.get_client().table('medicos').update(upd).eq('id', medico_id).execute()
+    print(f"[admin] {quem.upper()} {'liberada' if liberar else 'bloqueada'} para {medico_id} por admin_usuario_id={session.get('admin_usuario_id')}", flush=True)
+    flash(f"{quem.capitalize()} {'liberada' if liberar else 'bloqueada'} para {medico['nome']}.", 'ok')
+    return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
+
+
 @admin_bp.route('/clientes/<medico_id>/documento/excluir', methods=['POST'])
 @_admin_total
 def excluir_documento_cliente(medico_id):

@@ -24,7 +24,7 @@ os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
 class Config:
     # v128: versão publicada (atualizar a cada versão nova; /versao.json mostra isso e o navegador avisa quem está com aba velha)
-    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v128")
+    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v130")
     # --- WhatsApp Cloud API (Meta oficial) ---
     WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
     WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
@@ -41,6 +41,8 @@ class Config:
     # com essa variável -- sem ela configurada, os endpoints recusam
     # QUALQUER chamada (ver app/routes/api_dora.py _exigir_api_key).
     DORA_API_KEY = os.getenv("DORA_API_KEY")
+    # v129: chave da Lana (assistente de WhatsApp que atende médicos). Sem ela, /api/lana/* recusa tudo.
+    LANA_API_KEY = os.getenv("LANA_API_KEY")
     # v127: chave da API somente leitura de receitas mensais (sistema financeiro). Sem ela, a rota fica desligada (503).
     FINANCEIRO_API_TOKEN = os.getenv("FINANCEIRO_API_TOKEN")
 

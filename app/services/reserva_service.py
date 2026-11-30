@@ -555,6 +555,11 @@ def _efetivar_cancelamento(reserva: dict, cancelado_por_admin: bool, reembolsar:
     dentro_de_12h = inicio_dt is not None and (inicio_dt - agora) < timedelta(hours=HORAS_MINIMAS_PARA_REEMBOLSO)
 
     db.marcar_reserva_cancelada(reserva_id, cancelado_por_admin=cancelado_por_admin)
+    try:  # v130: consultas de pacientes dentro dessa reserva caem junto (aviso ao paciente fica pendente p/ a Dora)
+        from app.services import agenda_horista_service
+        agenda_horista_service.cancelar_por_reserva(reserva_id)
+    except Exception as e:
+        print(f"[reserva] consultas da reserva {reserva_id} não foram canceladas: {e}", flush=True)
 
     reembolsado = False
     horas_reembolsadas = 0
@@ -758,3 +763,27 @@ def enviar_confirmacao_consulta(reserva_id: str, medico_id: str, paciente_id: st
     enviado = email_service.notificar_confirmacao_consulta(
         destinatario=paciente["email"], assunto=conteudo["assunto"], mensagem=texto)
     return {"enviado": enviado, "email": paciente["email"]}
+
+
+def horarios_livres(consultorio_id: str, data_str: str) -> list[str]:
+    """Horários (dos fixos do dia) livres num consultório numa data -- usado pela Dora e pela Lana (v129)."""
+    from app.services import template_service
+    client = db.get_client()
+    if template_service.dia_esta_oculto(data_str):
+        return []
+    dia_semana = template_service.dia_semana_de(data_str)
+    bloqueios = template_service.listar_bloqueios()
+    reservas = (client.table("reservas").select("hora_inicio,quantidade_horas,periodo,tipo_reserva")
+                .eq("consultorio_id", consultorio_id).eq("data", data_str).neq("status", "cancelada").execute().data)
+    holds = (client.table("matriz_reservas_admin").select("horario")
+             .eq("consultorio_id", consultorio_id).eq("data", data_str).execute().data)
+    ocupados = set()
+    for r in reservas:
+        if r.get("tipo_reserva") == "hora" and r.get("hora_inicio"):
+            ocupados.update(template_service.horas_da_reserva_por_hora(str(r["hora_inicio"])[:5], r.get("quantidade_horas") or 1))
+        elif r.get("periodo"):
+            ocupados.update(template_service.HORARIOS_POR_PERIODO.get(r["periodo"], []))
+    for h in holds:
+        ocupados.add(str(h["horario"])[:5])
+    return [h for h in template_service.HORARIOS_DO_DIA
+            if h not in ocupados and not template_service.esta_bloqueado(bloqueios, consultorio_id, dia_semana, h)]

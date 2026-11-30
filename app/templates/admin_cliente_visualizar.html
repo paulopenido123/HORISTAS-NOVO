@@ -116,12 +116,12 @@ th{color:#62788A;font-size:11.5px;text-transform:uppercase;letter-spacing:.02em}
     {% if admin_total %}
     <div class="secao">Assistentes de WhatsApp (Lana e Dora)</div>
     <div class="campo-view"><label>Liberação pelo administrador</label><div class="valor">
-      {% for quem, rot, lib in [('lana','Lana (alugar consultórios pelo WhatsApp)', medico.lana_liberada), ('dora','Dora (agendar consultas dos pacientes)', medico.dora_liberada)] %}
+      {% for quem, rot, lib in ([('lana','Lana (alugar consultórios pelo WhatsApp)', medico.lana_liberada)] if LANA_HABILITADA else []) + [('dora','Dora: mostrar ao médico (chave geral; bloqueando, a Dora para)', medico.dora_liberada), ('dora_cortesia','Dora: acesso GRÁTIS (cortesia, sem assinatura)', medico.dora_cortesia)] %}
       <form method="post" action="{{ url_for('admin.assistentes_cliente', medico_id=medico.id) }}" style="display:inline-block;margin:0 8px 8px 0">
         <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="quem" value="{{ quem }}"><input type="hidden" name="liberar" value="{{ 0 if lib else 1 }}">
         <button type="submit" style="padding:9px 14px;font-size:13px;border:0;border-radius:8px;background:{{ '#0B7B45' if lib else '#8896a4' }};color:#fff;font-weight:700;cursor:pointer">{{ rot }}: {{ 'LIBERADA — clique para bloquear' if lib else 'bloqueada — clique para liberar' }}</button>
       </form>{% endfor %}
-      <div class="aviso" style="font-size:12px;margin-top:4px">Enquanto bloqueada, o médico não vê nada disso no painel e a assistente o recusa. {% if medico.lana_liberada %}Senha da Lana: {{ 'cadastrada' if medico.lana_senha_hash else 'ainda não cadastrada pelo médico' }}.{% endif %}{% if medico.dora_liberada %} Dora no painel do médico: {{ 'ATIVADA por ele' if medico.dora_ativa else 'ainda não ativada por ele' }}.{% endif %}</div>
+      <div class="aviso" style="font-size:12px;margin-top:4px">Enquanto bloqueada, o médico não vê nada disso no painel e a assistente o recusa. {% if medico.lana_liberada %}Senha da Lana: {{ 'cadastrada' if medico.lana_senha_hash else 'ainda não cadastrada pelo médico' }}.{% endif %}{% if medico.dora_liberada %} Assinatura da Dora: {{ 'ativa até ' ~ medico.dora_pago_ate if medico.dora_pago_ate else 'sem pagamento' }}{{ ' (status: ' ~ medico.dora_assinatura_status ~ ')' if medico.dora_assinatura_status }}. Dora no painel do médico: {{ 'ATIVADA por ele' if medico.dora_ativa else 'ainda não ativada por ele' }}.{% endif %}</div>
     </div></div>
     {% endif %}
 

@@ -267,8 +267,24 @@
     {% endif %}
     {% if dora_liberada %}
     <h3 style="font-size:15px;margin:16px 0 6px">Dora — agenda dos seus pacientes</h3>
+    <p style="font-size:13px;color:var(--ink-muted);margin-bottom:10px">A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
+      Ela só agenda enquanto a assinatura estiver em dia: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
+    {% if dora.faltando %}<div style="background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">Para a Dora poder agendar, preencha acima e salve: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
+    <div style="font-size:13.5px;font-weight:600;margin-bottom:8px">
+      {% if dora.cortesia %}✅ Acesso à Dora liberado pela Lifemax (cortesia).
+      {% elif dora.ativa_paga %}✅ Assinatura em dia — a Dora agenda para você até {{ dora.pago_ate }}.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}
+      {% elif dora.status == 'aguardando' %}⏳ Aguardando o pagamento da primeira cobrança.
+      {% else %}⚠️ Assinatura não ativa{% if dora.pago_ate %} (venceu em {{ dora.pago_ate }}){% endif %}: a Dora não agenda para você.{% endif %}
+    </div>
+    {% if not dora.cortesia %}
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <button type="button" class="btn" onclick="assinarDora('cartao')">Assinar no cartão (cobra todo mês sozinho)</button>
+      <button type="button" class="btn" style="background:#0B3A57" onclick="assinarDora('pix')">Assinar no Pix (um Pix por mês)</button>
+      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="btn" style="background:#8896a4" onclick="atualizarDora()">Já paguei — conferir</button>{% endif %}
+      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="btn" style="background:#c95050" onclick="cancelarDora()">Cancelar renovação</button>{% endif %}
+    </div>{% endif %}
     <label style="font-size:13.5px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="dora-ativa" {{ 'checked' if dora_ativa }} style="margin-top:3px">
-      <span>Permitir que a Dora (assistente de WhatsApp dos pacientes) agende, remarque e cancele consultas na minha agenda. Você recebe um e-mail a cada agendamento feito por ela. Desmarcado, ela não agenda nada para você.</span></label>
+      <span>Permitir que a Dora agende, remarque e cancele consultas na minha agenda. Você recebe um e-mail e um aviso em vermelho no painel a cada agendamento. Desmarcado, ela não agenda nada para você.</span></label>
     <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
     {% endif %}
   </div>
@@ -529,6 +545,13 @@ var _bl = document.getElementById('btn-lana'); if (_bl) _bl.addEventListener('cl
     else { msg.style.color = '#B33'; msg.textContent = j.erro || 'Não foi possível salvar.'; }
   } catch (e) { msg.style.color = '#B33'; msg.textContent = 'Falha de conexão. Tente de novo.'; }
 });
+async function _postDora(url, corpo){ const msg=document.getElementById('dora-msg'); msg.style.color='#555'; msg.textContent='Aguarde...';
+  try { const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo||{})}); const j=await r.json();
+    if(!r.ok){ msg.style.color='#B33'; msg.textContent=j.erro||'Erro'; return null; } return j;
+  } catch(e){ msg.style.color='#B33'; msg.textContent='Falha de conexão.'; return null; } }
+async function assinarDora(forma){ const j=await _postDora('/api/perfil/dora-assinar',{forma}); if(j&&j.invoice_url){ window.open(j.invoice_url,'_blank'); document.getElementById('dora-msg').style.color='#0B7B45'; document.getElementById('dora-msg').textContent='Abrimos a página segura do Asaas para o pagamento. Depois de pagar, clique em "Já paguei — conferir".'; } }
+async function atualizarDora(){ const j=await _postDora('/api/perfil/dora-atualizar'); if(j){ document.getElementById('dora-msg').style.color='#0B7B45'; document.getElementById('dora-msg').textContent=j.resultado; setTimeout(()=>location.reload(),1500);} }
+async function cancelarDora(){ if(!confirm('Cancelar a renovação da Dora? Ela continua até o último dia já pago.')) return; const j=await _postDora('/api/perfil/dora-cancelar-assinatura'); if(j){ alert(j.resultado); location.reload(); } }
 var _da = document.getElementById('dora-ativa'); if (_da) _da.addEventListener('change', async function () {
   const msg = document.getElementById('dora-msg');
   try { const r = await fetch('/api/perfil/dora', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ativa: _da.checked})});

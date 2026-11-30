@@ -76,6 +76,8 @@ def _carimbo(m):
 
 def _exigir_liberada(m: dict) -> None:
     """v129: só médicos marcados pelo administrador usam a Lana (todos começam NÃO liberados)."""
+    if not Config.LANA_HABILITADA:
+        raise LanaErro("A Lana está suspensa no momento.", 503, {"codigo": "lana_suspensa"})
     if not m.get("lana_liberada"):
         raise LanaErro("Atendimento pela Lana não está liberado para este cadastro. Falar com a administração da Lifemax.",
                        403, {"codigo": "lana_nao_liberada"})

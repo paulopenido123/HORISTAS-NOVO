@@ -131,6 +131,22 @@ def receber_webhook():
     pagamento_asaas = payload.get("payment", {})
     payment_id = pagamento_asaas.get("id")
 
+    # v131: cobranças da assinatura da Dora (não são compra de horas)
+    from app.services import dora_assinatura_service as dora_ass
+    try:
+        if pagamento_asaas.get("subscription") and payment_id:
+            if evento in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED"):
+                dora_ass.registrar_pagamento(pagamento_asaas)
+            elif evento in ("PAYMENT_REFUNDED", "PAYMENT_CHARGEBACK_REQUESTED", "PAYMENT_CHARGEBACK_DISPUTE"):
+                dora_ass.registrar_pagamento(pagamento_asaas, estornado=True)
+            return jsonify({"status": "ok"}), 200
+        if evento in ("SUBSCRIPTION_DELETED", "SUBSCRIPTION_INACTIVATED") and (payload.get("subscription") or {}).get("id"):
+            dora_ass.assinatura_encerrada(payload["subscription"]["id"])
+            return jsonify({"status": "ok"}), 200
+    except Exception as e:
+        print(f"[webhook_asaas] assinatura Dora: {type(e).__name__}: {e}", flush=True)
+        return jsonify({"erro": "falha ao processar"}), 500  # o Asaas tenta de novo
+
     if evento in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED") and payment_id:
         confirmar_pagamento_e_creditar(payment_id)
 

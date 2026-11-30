@@ -207,7 +207,7 @@ def horista_horarios():
     except ValueError:
         return jsonify({"erro": "datas inválidas, use AAAA-MM-DD."}), 400
     h = _ag.horarios_livres(medico_id, de, ate)
-    return jsonify({"horarios": [{k: x[k] for k in ("data", "horario", "sala", "andar", "duracao_min")} for x in h[:60]]})
+    return jsonify({"horarios": [{k: x[k] for k in ("data", "horario", "sala", "andar", "duracao_min", "endereco")} for x in h[:60]]})
 
 
 @api_dora_bp.route("/horista/agendar", methods=["POST"])
@@ -216,7 +216,8 @@ def horista_horarios():
 def horista_agendar():
     b = _body()
     return jsonify(_ag.agendar(b.get("medico_id"), b.get("data", ""), b.get("horario", ""),
-                               b.get("paciente_nome", ""), b.get("paciente_telefone", ""))), 201
+                               b.get("paciente_nome", ""), b.get("paciente_telefone", ""),
+                               paciente_ciente=b.get("paciente_ciente"), endereco_confirmado=b.get("endereco_confirmado"))), 201
 
 
 @api_dora_bp.route("/horista/consultas", methods=["GET"])

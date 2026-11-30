@@ -406,8 +406,17 @@ if ("serviceWorker" in navigator) {
   </div>
   {% endif %}
 
-  {% if medico.dora_liberada %}
-  <div class="painel" style="padding:14px 16px;margin-bottom:14px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:var(--navy,#0B3A57);text-decoration:none">📅 Consultas de pacientes marcadas pela Dora →</a></div>
+  {% if medico.dora_liberada and dora_consultas %}
+  <div class="painel" id="dora-aviso" style="border:2px solid #D32F2F;background:#FFF5F5;padding:14px 16px;margin-bottom:14px">
+    <div style="color:#C62828;font-weight:800;font-size:15px;margin-bottom:8px">{% set novas = dora_consultas|selectattr('nova')|list %}{% if novas %}🔴 {{ novas|length }} consulta(s) NOVA(S) agendada(s) pela Dora{% else %}📅 Consultas agendadas pela Dora{% endif %}</div>
+    {% for c in dora_consultas[:8] %}
+    <div style="padding:6px 0;border-top:1px solid #F5C6C6;font-size:14px;color:{{ '#C62828' if c.nova else '#102A43' }};{{ 'font-weight:700' if c.nova }}">
+      {{ c.data_s[8:10] }}/{{ c.data_s[5:7] }}/{{ c.data_s[:4] }} às {{ c.hora_s }} — agendada pela Dora — paciente <strong>{{ c.paciente_nome }}</strong> · {{ c.paciente_telefone }}{% if c.sala %} · SL {{ c.sala }}{% endif %}
+    </div>{% endfor %}
+    <div style="margin-top:10px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:#C62828;text-decoration:none">Ver todas, alterar horário ou cancelar →</a></div>
+  </div>
+  {% elif medico.dora_liberada %}
+  <div class="painel" style="padding:14px 16px;margin-bottom:14px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:var(--navy,#0B3A57);text-decoration:none">📅 Dora: consultas de pacientes e assinatura →</a></div>
   {% endif %}
 
   {# "Minha agenda" -- cartões no padrão visual de 22/10/2026. #}
@@ -434,6 +443,7 @@ if ("serviceWorker" in navigator) {
         <div class="ag-info">
           <div class="ag-hora">{% if r.tipo_reserva == 'hora' %}{{ (r.hora_inicio or '')[:5] }} – {{ (r.hora_fim or '')[:5] }}{% else %}{{ {'manha': 'Manhã (08:00–12:00)', 'tarde': 'Tarde (13:00–17:00)', 'noite': 'Noite (17:30–20:30)'}.get(r.periodo, r.periodo) }}{% endif %}</div>
           <div class="ag-cons">{% if r.consultorios %}SL {{ r.consultorios.nome }}{% else %}—{% endif %}</div>
+          {% for c in (dora_por_reserva.get(r.id|string) or []) %}<div class="ag-aviso" style="color:#C62828;font-weight:700">👤 {{ c.hora_s }} — {{ c.paciente_nome }} · {{ c.paciente_telefone }} (agendada pela Dora)</div>{% endfor %}
           {% if r.criado_por_admin and not cancelada %}<div class="ag-aviso">Agendado pela administração Lifemax</div>{% endif %}
         </div>
         <div class="ag-acoes">

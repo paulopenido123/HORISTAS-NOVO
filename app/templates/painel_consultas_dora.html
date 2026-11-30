@@ -7,17 +7,28 @@
 a.v{color:#0B3A57;font-weight:700;text-decoration:none}.aviso{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0}</style></head><body><div class="w">
 <p><a class="v" href="{{ url_for('medico_painel.painel') }}">← Voltar ao painel</a></p>
 <h2 style="margin:6px 0">Consultas da Dora</h2>
-<p class="m">Pacientes que a Dora marcou dentro das horas de consultório que você reservou. Você recebe um e-mail a cada marcação.</p>
-{% if not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> para você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>{% endif %}
+<p class="m">Pacientes que a Dora marcou dentro das horas de consultório que você reservou. Você recebe um e-mail a cada marcação. Se precisar mudar o horário ou cancelar, <strong>ligue para o paciente</strong>: o telefone dele está em cada consulta.</p>
+{% if not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> para você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>
+{% elif not dora.ativa_paga %}<div class="aviso">A Dora <strong>não está agendando</strong>: a assinatura não está em dia. <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}#card-lana">Assinar ou renovar em Meus dados</a>.</div>
+{% elif dora.faltando %}<div class="aviso">A Dora <strong>não está agendando</strong>: falta preencher em Meus dados: {{ dora.faltando|join('; ') }}.</div>{% endif %}
 {% for c in consultas %}
-<div class="c {{ 'cancelada' if c.status == 'cancelada' }}"><div>
+<div class="c {{ 'cancelada' if c.status == 'cancelada' }}" {% if c.nova %}style="border:2px solid #D32F2F;background:#FFF5F5"{% endif %}><div>
+  {% if c.nova %}<div style="color:#C62828;font-weight:800;font-size:12px">🔴 NOVA — agendada pela Dora</div>{% endif %}
   <div class="h">{{ c.data_s[8:10] }}/{{ c.data_s[5:7] }}/{{ c.data_s[:4] }} às {{ c.hora_s }}{% if c.status == 'cancelada' %} — cancelada{% endif %}</div>
-  <div>{{ c.paciente_nome }} · {{ c.paciente_telefone }}</div><div class="m">{{ c.sala or '' }}</div></div>
-  {% if c.futura %}<button type="button" onclick="cancelar('{{ c.id }}')">Cancelar consulta</button>{% endif %}</div>
+  <div>{{ c.paciente_nome }} · {{ c.paciente_telefone }}</div><div class="m">{{ c.sala or '' }}{% if c.endereco %} · {{ c.endereco }}{% endif %}</div></div>
+  {% if c.futura %}<div><button type="button" style="background:#0B3A57;margin-right:6px" onclick="alterar('{{ c.id }}')">Alterar horário</button><button type="button" onclick="cancelar('{{ c.id }}')">Cancelar consulta</button></div>{% endif %}</div>
 {% else %}<div class="c"><span class="m">Nenhuma consulta marcada pela Dora ainda.</span></div>{% endfor %}
-</div><script>
+</div><div id="modal-alt" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,.45);align-items:center;justify-content:center;z-index:9999"><div style="background:#fff;border-radius:14px;padding:18px;max-width:380px;width:92%"><h3 style="margin:0 0 8px">Novo horário</h3><p class="m">Só aparecem horários livres dentro das horas de consultório que você reservou. Depois de alterar, <strong>ligue para o paciente</strong>.</p><select id="sel-alt" style="width:100%;padding:10px;font-size:15px"></select><div style="margin-top:12px;text-align:right"><button type="button" style="background:#8896a4;margin-right:6px" onclick="document.getElementById('modal-alt').style.display='none'">Fechar</button><button type="button" style="background:#0B7B45" onclick="confirmarAlt()">Alterar</button></div></div></div><script>
+let _altId=null;
+async function alterar(id){ _altId=id; const r=await fetch('/api/consultas-dora/'+id+'/horarios'); const j=await r.json();
+ const s=document.getElementById('sel-alt'); s.innerHTML='';
+ (j.horarios||[]).forEach(h=>{const o=document.createElement('option'); o.value=h.data+'|'+h.horario; o.textContent=h.data.slice(8,10)+'/'+h.data.slice(5,7)+'/'+h.data.slice(0,4)+' às '+h.horario+(h.sala?' — SL '+h.sala:''); s.appendChild(o);});
+ if(!s.options.length){alert('Não há outros horários livres nas horas que você reservou.');return;} document.getElementById('modal-alt').style.display='flex'; }
+async function confirmarAlt(){ const [d,h]=document.getElementById('sel-alt').value.split('|'); const t=document.querySelector('meta[name=csrf-token]').content;
+ const r=await fetch('/api/consultas-dora/'+_altId+'/alterar',{method:'POST',headers:{'X-CSRFToken':t,'Content-Type':'application/json'},body:JSON.stringify({data:d,horario:h})});
+ const j=await r.json(); alert(j.resultado||j.erro||'Erro'); if(r.ok) location.reload(); }
 async function cancelar(id){ if(!confirm('Cancelar esta consulta? A Dora avisará o paciente.')) return;
  const t=document.querySelector('meta[name=csrf-token]').content;
  const r=await fetch('/api/consultas-dora/'+id+'/cancelar',{method:'POST',headers:{'X-CSRFToken':t,'Content-Type':'application/json'},body:'{}'});
- const j=await r.json(); if(r.ok) location.reload(); else alert(j.erro||'Não foi possível cancelar.'); }
+ const j=await r.json(); alert(j.resultado||j.erro||'Não foi possível cancelar.'); if(r.ok) location.reload(); }
 </script></body></html>

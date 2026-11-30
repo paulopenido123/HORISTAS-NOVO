@@ -78,6 +78,8 @@ def create_app():
     app.register_blueprint(recuperacao_bp)
     app.register_blueprint(api_lana_bp)
 
+    app.jinja_env.globals["LANA_HABILITADA"] = Config.LANA_HABILITADA  # v131: Lana suspensa (some do admin e do painel)
+
     socketio.init_app(app)
     limiter.init_app(app)
     csrf.init_app(app)

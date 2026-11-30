@@ -24,7 +24,7 @@ os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
 class Config:
     # v128: versão publicada (atualizar a cada versão nova; /versao.json mostra isso e o navegador avisa quem está com aba velha)
-    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v130")
+    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v131")
     # --- WhatsApp Cloud API (Meta oficial) ---
     WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
     WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
@@ -43,6 +43,12 @@ class Config:
     DORA_API_KEY = os.getenv("DORA_API_KEY")
     # v129: chave da Lana (assistente de WhatsApp que atende médicos). Sem ela, /api/lana/* recusa tudo.
     LANA_API_KEY = os.getenv("LANA_API_KEY")
+    # v131: a Lana está SUSPENSA por enquanto (decisão do Paulo em 30/11/2026). Para religar: LANA_HABILITADA=1 no Render.
+    LANA_HABILITADA = os.getenv("LANA_HABILITADA", "0") == "1"
+    # v131: assinatura da Dora (R$/mês) e endereços usados pela Dora
+    DORA_PRECO_MENSAL = float(os.getenv("DORA_PRECO_MENSAL", "49.00"))
+    ENDERECO_GONCALVES_DIAS = os.getenv("ENDERECO_GONCALVES_DIAS", "Rua Gonçalves Dias, 82 — Belo Horizonte")
+    ENDERECO_BARAO_HOMEM_DE_MELO = os.getenv("ENDERECO_BARAO_HOMEM_DE_MELO", "Av. Barão Homem de Melo, 4500 — Belo Horizonte")
     # v127: chave da API somente leitura de receitas mensais (sistema financeiro). Sem ela, a rota fica desligada (503).
     FINANCEIRO_API_TOKEN = os.getenv("FINANCEIRO_API_TOKEN")
 

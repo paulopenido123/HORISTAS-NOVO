@@ -979,16 +979,16 @@ def assistentes_cliente(medico_id):
         flash('Cliente não encontrado.', 'erro')
         return redirect(url_for('admin.clientes'))
     quem = request.form.get('quem')
-    if quem not in ('lana', 'dora'):
+    if quem not in ('lana', 'dora', 'dora_cortesia'):
         flash('Opção inválida.', 'erro')
         return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
     liberar = request.form.get('liberar') == '1'
-    upd = {f'{quem}_liberada': liberar}
+    upd = {'dora_cortesia': liberar} if quem == 'dora_cortesia' else {f'{quem}_liberada': liberar}
     if quem == 'dora' and not liberar:
         upd['dora_ativa'] = False
     db.get_client().table('medicos').update(upd).eq('id', medico_id).execute()
     print(f"[admin] {quem.upper()} {'liberada' if liberar else 'bloqueada'} para {medico_id} por admin_usuario_id={session.get('admin_usuario_id')}", flush=True)
-    flash(f"{quem.capitalize()} {'liberada' if liberar else 'bloqueada'} para {medico['nome']}.", 'ok')
+    flash(f"{'Cortesia da Dora' if quem == 'dora_cortesia' else quem.capitalize()} {'liberada' if liberar else 'bloqueada'} para {medico['nome']}.", 'ok')
     return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
 
 

@@ -188,3 +188,31 @@ def consultar_pagamento(payment_id: str) -> dict:
 def _data_vencimento_hoje() -> str:
     from datetime import date
     return date.today().isoformat()
+
+
+def criar_assinatura(customer_id: str, valor: float, descricao: str, forma: str, referencia: str) -> dict:
+    """v131: assinatura MENSAL (Dora). forma: 'cartao' (CREDIT_CARD: o médico cadastra o cartão na página segura do Asaas
+    na primeira cobrança e as seguintes saem automáticas) ou 'pix' (uma cobrança Pix por mês). Retorna o dict do Asaas (id sub_...)."""
+    resp = requests.post(
+        f"{_base_url()}/subscriptions", headers=_headers(),
+        json={"customer": customer_id, "billingType": "CREDIT_CARD" if forma == "cartao" else "PIX",
+              "value": valor, "nextDueDate": _data_vencimento_hoje(), "cycle": "MONTHLY",
+              "description": descricao, "externalReference": referencia},
+        timeout=20)
+    _levantar_erro_detalhado(resp)
+    return resp.json()
+
+
+def cobrancas_da_assinatura(subscription_id: str) -> list:
+    """Cobranças geradas pela assinatura (mais recentes primeiro), com status e invoiceUrl."""
+    resp = requests.get(f"{_base_url()}/subscriptions/{subscription_id}/payments", headers=_headers(),
+                        params={"limit": 12}, timeout=20)
+    _levantar_erro_detalhado(resp)
+    return resp.json().get("data", [])
+
+
+def cancelar_assinatura(subscription_id: str) -> None:
+    resp = requests.delete(f"{_base_url()}/subscriptions/{subscription_id}", headers=_headers(), timeout=20)
+    if resp.status_code == 404:
+        return  # já não existe
+    _levantar_erro_detalhado(resp)

@@ -34,26 +34,52 @@ def _s(v, n=None):
 
 
 def medico_disponivel(medico_id: str) -> dict:
-    """Médico com Dora liberada pelo admin e ativada por ele; senão, erro genérico (não revela o motivo)."""
+    """Médico com Dora liberada pelo admin, ativada por ele, PAGA (ou cortesia) e com cadastro apto (especialidade + forma de
+    atendimento); senão, erro genérico (não revela o motivo nem cita o médico)."""
+    from app.services import dora_assinatura_service as ass
     m = db.get_medico_by_id(medico_id) if medico_id else None
-    if not m or not m.get("dora_liberada") or not m.get("dora_ativa") or m.get("autorizado") is False:
+    if not m or not ass.dora_pode_agendar(m):
         raise AgendaErro("Este médico não tem agenda disponível por aqui.", 404, {"codigo": "indisponivel"})
     return m
+
+
+def endereco_do_consultorio(nome_sala: str | None) -> str:
+    """Salas com número acima de 1200 ficam na Av. Barão Homem de Melo, 4500; as demais na Rua Gonçalves Dias, 82."""
+    import re
+    from app.config import Config
+    digitos = re.sub(r"\D", "", nome_sala or "")
+    if digitos and int(digitos) > 1200:
+        return Config.ENDERECO_BARAO_HOMEM_DE_MELO
+    return Config.ENDERECO_GONCALVES_DIAS
+
+
+def info_atendimento(m: dict) -> dict:
+    """O que a Dora já informa hoje ao paciente sobre como o médico atende."""
+    return {"especialidade": m.get("especialidade"), "convenios": m.get("convenios") or [],
+            "formas_pagamento": m.get("formas_pagamento"), "valor_consulta": m.get("valor_consulta"),
+            "retorno_particular": m.get("retorno_particular"), "retorno_convenio": m.get("retorno_convenio"),
+            "tempo_consulta": m.get("tempo_consulta"), "idade_minima": m.get("idade_minima"),
+            "politica_cancelamento": m.get("politica_cancelamento"), "observacoes": m.get("observacoes_atendimento")}
 
 
 def buscar_por_nome(nome: str) -> list[dict]:
     nome = " ".join((nome or "").split())
     if len(nome) < 4:
         raise AgendaErro("Informe pelo menos 4 letras do nome do médico.")
-    achados = (db.get_client().table("medicos").select("id,nome").ilike("nome", f"%{nome}%")
-               .eq("dora_liberada", True).eq("dora_ativa", True).limit(3).execute().data)
+    from app.services import dora_assinatura_service as ass
+    achados = (db.get_client().table("medicos").select("*").ilike("nome", f"%{nome}%")
+               .eq("dora_liberada", True).eq("dora_ativa", True).limit(10).execute().data)
     saida = []
     for m in achados:
+        if not ass.dora_pode_agendar(m):
+            continue
         try:
             tem = bool(horarios_livres(m["id"], limite=1))
         except Exception:
             tem = False
-        saida.append({"id": m["id"], "nome": m["nome"], "tem_horarios": tem})
+        saida.append({"id": m["id"], "nome": m["nome"], "tem_horarios": tem, "atendimento": info_atendimento(m)})
+        if len(saida) == 3:
+            break
     return saida
 
 
@@ -103,7 +129,8 @@ def horarios_livres(medico_id: str, de: str | None = None, ate: str | None = Non
                     continue
                 co = cons.get(r["consultorio_id"], {})
                 saida.append({"data": dia, "horario": j, "reserva_id": r["id"], "consultorio_id": r["consultorio_id"],
-                              "sala": co.get("nome"), "andar": co.get("andar"), "duracao_min": dur})
+                              "sala": co.get("nome"), "andar": co.get("andar"), "duracao_min": dur,
+                              "endereco": endereco_do_consultorio(co.get("nome"))})
     saida.sort(key=lambda x: (x["data"], x["horario"]))
     return saida[:limite] if limite else saida
 
@@ -127,8 +154,15 @@ def _enviar_email_medico(medico: dict, acao: str, paciente_nome: str, paciente_t
         print(f"[agenda_horista] e-mail ao médico falhou: {e}", flush=True)
 
 
-def agendar(medico_id: str, data: str, horario: str, paciente_nome: str, paciente_telefone: str) -> dict:
+def agendar(medico_id: str, data: str, horario: str, paciente_nome: str, paciente_telefone: str,
+            paciente_ciente: bool = False, endereco_confirmado: bool = False) -> dict:
     med = medico_disponivel(medico_id)
+    if paciente_ciente is not True:
+        raise AgendaErro("Antes de agendar, informe ao paciente como o médico atende (convênios/formas de pagamento, valor, regras) "
+                         "e confirme que ele está ciente (paciente_ciente=true).", 400, {"codigo": "falta_ciencia"})
+    if endereco_confirmado is not True:
+        raise AgendaErro("Antes de agendar, confirme com o paciente o endereço do atendimento (endereco_confirmado=true).",
+                         400, {"codigo": "falta_endereco"})
     nome, tel = _validar_paciente(paciente_nome, paciente_telefone)
     try:
         _date.fromisoformat(data)
@@ -146,11 +180,13 @@ def agendar(medico_id: str, data: str, horario: str, paciente_nome: str, pacient
         r = db.get_client().table("consultas_horista").insert({
             "medico_id": medico_id, "reserva_id": livre["reserva_id"], "consultorio_id": livre["consultorio_id"],
             "data": data, "horario": horario, "duracao_min": livre["duracao_min"],
-            "paciente_nome": nome, "paciente_telefone": tel, "origem": "dora"}).execute().data[0]
+            "paciente_nome": nome, "paciente_telefone": tel, "origem": "dora",
+            "ciente_atendimento": True, "endereco": livre.get("endereco")}).execute().data[0]
     except psycopg2.errors.UniqueViolation:
         raise AgendaErro("Esse horário acabou de ser ocupado.", 409, {"codigo": "horario_indisponivel"})
     _enviar_email_medico(med, "agendada", nome, tel, data, horario, livre.get("sala"))
-    return {"consulta": _fmt(r, med["nome"], livre.get("sala"), livre.get("andar"))}
+    return {"consulta": {**_fmt(r, med["nome"], livre.get("sala"), livre.get("andar")), "endereco": livre.get("endereco")},
+            "atendimento": info_atendimento(med)}
 
 
 def _fmt(r: dict, medico_nome: str, sala=None, andar=None) -> dict:
@@ -202,12 +238,13 @@ def remarcar(consulta_id: str, telefone: str, data: str, horario: str) -> dict:
     try:
         db.get_client().table("consultas_horista").update({
             "data": data, "horario": horario, "reserva_id": livre["reserva_id"], "consultorio_id": livre["consultorio_id"],
-            "duracao_min": livre["duracao_min"], "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
+            "duracao_min": livre["duracao_min"], "endereco": livre.get("endereco"),
+            "visto_em": None, "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
     except psycopg2.errors.UniqueViolation:
         raise AgendaErro("Esse horário acabou de ser ocupado.", 409, {"codigo": "horario_indisponivel"})
     _enviar_email_medico(med, "remarcada", r["paciente_nome"], r["paciente_telefone"], data, horario, livre.get("sala"))
     novo = db.get_client().table("consultas_horista").select("*").eq("id", r["id"]).execute().data[0]
-    return {"consulta": _fmt(novo, med["nome"], livre.get("sala"), livre.get("andar"))}
+    return {"consulta": {**_fmt(novo, med["nome"], livre.get("sala"), livre.get("andar")), "endereco": livre.get("endereco")}}
 
 
 def cancelar_pelo_medico(consulta_id: str, medico_id: str) -> None:
@@ -239,8 +276,9 @@ def avisos_pendentes() -> list[dict]:
         m = db.get_medico_by_id(r["medico_id"]) or {}
         saida.append({"id": r["id"], "paciente_nome": r["paciente_nome"], "paciente_telefone": r["paciente_telefone"],
                       "medico": m.get("nome", ""), "data": _s(r["data"], 10), "horario": _s(r["horario"], 5),
-                      "motivo": "O consultório do médico não está mais disponível nesse horário." if r.get("cancelado_por") == "sala"
-                      else "O médico cancelou a consulta."})
+                      "motivo": ("O consultório do médico não está mais disponível nesse horário." if r.get("cancelado_por") == "sala"
+                                 else "O médico cancelou a consulta." if r.get("status") == "cancelada"
+                                 else "O médico alterou o horário da consulta.")})
     return saida
 
 
@@ -252,3 +290,40 @@ def listar_do_medico(medico_id: str) -> list[dict]:
     desde = (agora_brt().date() - timedelta(days=30)).isoformat()
     return (db.get_client().table("consultas_horista").select("*").eq("medico_id", medico_id)
             .gte("data", desde).order("data").order("horario").execute().data)
+
+
+def consultas_futuras_do_medico(medico_id: str) -> list[dict]:
+    hoje = agora_brt().date().isoformat()
+    c = db.get_client()
+    linhas = (c.table("consultas_horista").select("*").eq("medico_id", medico_id).eq("status", "agendada")
+              .gte("data", hoje).order("data").order("horario").execute().data)
+    cons = {x["id"]: x for x in c.table("consultorios").select("id,nome,andar").execute().data}
+    for r in linhas:
+        r["data_s"], r["hora_s"] = _s(r["data"], 10), _s(r["horario"], 5)
+        r["sala"] = (cons.get(r.get("consultorio_id")) or {}).get("nome")
+        r["nova"] = r.get("visto_em") is None
+    return linhas
+
+
+def marcar_vistas(medico_id: str) -> None:
+    db.get_client().table("consultas_horista").update({"visto_em": datetime.utcnow().isoformat()}).eq(
+        "medico_id", medico_id).is_("visto_em", "null").execute()
+
+
+def alterar_horario_pelo_medico(consulta_id: str, medico_id: str, data: str, horario: str) -> dict:
+    """O médico muda o horário; o sistema mostra o telefone do paciente para ele avisar por ligação."""
+    r = db.get_client().table("consultas_horista").select("*").eq("id", consulta_id).eq("medico_id", medico_id).execute().data
+    if not r or r[0]["status"] != "agendada":
+        raise AgendaErro("Consulta não encontrada.", 404)
+    horario = _s(horario, 5)
+    livre = next((h for h in horarios_livres(medico_id, data, data) if h["horario"] == horario), None)
+    if not livre:
+        raise AgendaErro("Esse horário não está livre nas horas que você reservou.", 409)
+    try:
+        db.get_client().table("consultas_horista").update({
+            "data": data, "horario": horario, "reserva_id": livre["reserva_id"], "consultorio_id": livre["consultorio_id"],
+            "duracao_min": livre["duracao_min"], "endereco": livre.get("endereco"), "aviso_paciente_pendente": True,
+            "atualizado_em": datetime.utcnow().isoformat()}).eq("id", consulta_id).execute()
+    except psycopg2.errors.UniqueViolation:
+        raise AgendaErro("Esse horário acabou de ser ocupado.", 409)
+    return {"paciente_nome": r[0]["paciente_nome"], "paciente_telefone": r[0]["paciente_telefone"]}

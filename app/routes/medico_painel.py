@@ -4,6 +4,7 @@ transações, e comprar créditos gerando um PIX via Asaas.
 """
 from concurrent.futures import ThreadPoolExecutor
 from flask import Blueprint, render_template, jsonify, request, session, redirect, url_for
+from app.config import Config
 from app.services import supabase_client as db
 from app.services import creditos_service as creditos_db
 from app.services import asaas_client
@@ -66,7 +67,17 @@ def painel():
         enderecos_consultorio = _db.mapa_endereco_por_consultorio()
     except Exception:
         enderecos_consultorio = {}
-    return render_template("painel_medico.html", enderecos_consultorio=enderecos_consultorio, medico=medico, saldo=saldo, saldo_horas=saldo_horas,
+    dora_consultas, dora_por_reserva = [], {}
+    if medico.get("dora_liberada"):
+        try:
+            from app.services import agenda_horista_service as _ag
+            dora_consultas = _ag.consultas_futuras_do_medico(mid)
+            for c_ in dora_consultas:
+                dora_por_reserva.setdefault(str(c_.get("reserva_id")), []).append(c_)
+        except Exception as e:
+            print(f"[painel] consultas da Dora ignoradas: {e}", flush=True)
+    return render_template("painel_medico.html", dora_consultas=dora_consultas, dora_por_reserva=dora_por_reserva,
+                            enderecos_consultorio=enderecos_consultorio, medico=medico, saldo=saldo, saldo_horas=saldo_horas,
                             transacoes=transacoes, precos=precos,
                             horas_minimas=horas_minimas, preco_minimo=preco_minimo,
                             pacotes_horas=pacotes_horas,
@@ -223,8 +234,9 @@ def pagina_dados_pessoais():
                             cadastro_completo_inicial=cadastro_completo_inicial,
                             documento=docs_medico.obter_info(medico["id"]),
                             lana_definida=bool(medico.get("lana_senha_hash")),
-                            lana_liberada=bool(medico.get("lana_liberada")), dora_liberada=bool(medico.get("dora_liberada")),
-                            dora_ativa=bool(medico.get("dora_ativa")))
+                            lana_liberada=bool(medico.get("lana_liberada")) and Config.LANA_HABILITADA,
+                            dora_liberada=bool(medico.get("dora_liberada")), dora_ativa=bool(medico.get("dora_ativa")),
+                            dora=_dora_resumo(medico))
 
 
 @medico_painel_bp.route("/api/perfil/contrato/enviar", methods=["POST"])
@@ -305,7 +317,7 @@ def salvar_senha_lana():
     from app.services import lana_service, auth_service
     body = request.get_json(force=True) or {}
     m = db.get_medico_by_id(medico_logado_id())
-    if not m.get("lana_liberada"):
+    if not m.get("lana_liberada") or not Config.LANA_HABILITADA:
         return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     if not auth_service.verificar_senha(body.get("senha_site", ""), m.get("senha_hash")):
         return jsonify({"erro": "Senha do site incorreta."}), 400
@@ -332,6 +344,11 @@ def pagina_consultas_dora():
     if not medico.get("dora_liberada"):
         abort(404)
     consultas = ag.listar_do_medico(medico["id"])
+    novas_ids = {c["id"] for c in consultas if c.get("visto_em") is None and c["status"] == "agendada"}
+    try:
+        ag.marcar_vistas(medico["id"])
+    except Exception as e:
+        print(f"[painel] marcar vistas falhou: {e}", flush=True)
     cons = {c["id"]: c for c in db.get_client().table("consultorios").select("id,nome,andar").execute().data}
     hoje = ag.agora_brt().date().isoformat()
     for c in consultas:
@@ -339,7 +356,35 @@ def pagina_consultas_dora():
         c["data_s"] = str(c["data"])[:10]
         c["hora_s"] = str(c["horario"])[:5]
         c["futura"] = c["data_s"] >= hoje and c["status"] == "agendada"
-    return render_template("painel_consultas_dora.html", medico=medico, consultas=consultas)
+        c["nova"] = c["id"] in novas_ids
+    from app.services import dora_assinatura_service as _ass
+    return render_template("painel_consultas_dora.html", medico=medico, consultas=consultas, dora=_ass.resumo_para_painel(medico))
+
+
+@medico_painel_bp.route("/api/consultas-dora/<consulta_id>/horarios", methods=["GET"])
+@requer_login_medico
+def horarios_para_alterar_consulta_dora(consulta_id):
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    return jsonify({"horarios": [{k: x[k] for k in ("data", "horario", "sala")} for x in ag.horarios_livres(medico["id"])[:80]]})
+
+
+@medico_painel_bp.route("/api/consultas-dora/<consulta_id>/alterar", methods=["POST"])
+@requer_login_medico
+def alterar_consulta_dora(consulta_id):
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    b = request.get_json(force=True) or {}
+    try:
+        p = ag.alterar_horario_pelo_medico(consulta_id, medico["id"], b.get("data", ""), b.get("horario", ""))
+    except ag.AgendaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+    return jsonify({"resultado": f"Horário alterado. Ligue agora para {p['paciente_nome']} no telefone {p['paciente_telefone']} para avisar.",
+                    **p})
 
 
 @medico_painel_bp.route("/api/consultas-dora/<consulta_id>/cancelar", methods=["POST"])
@@ -353,7 +398,58 @@ def cancelar_consulta_dora(consulta_id):
         ag.cancelar_pelo_medico(consulta_id, medico["id"])
     except ag.AgendaErro as e:
         return jsonify({"erro": e.msg}), e.status
-    return jsonify({"resultado": "Consulta cancelada. A Dora avisará o paciente."})
+    r_ = db.get_client().table("consultas_horista").select("paciente_nome,paciente_telefone").eq("id", consulta_id).execute().data
+    p_ = r_[0] if r_ else {}
+    return jsonify({"resultado": f"Consulta cancelada. Ligue para {p_.get('paciente_nome', 'o paciente')} no telefone {p_.get('paciente_telefone', '')} para avisar.",
+                    **p_})
+
+
+def _dora_resumo(medico: dict):
+    if not medico.get("dora_liberada"):
+        return None
+    from app.services import dora_assinatura_service as ass
+    return ass.resumo_para_painel(medico)
+
+
+@medico_painel_bp.route("/api/perfil/dora-assinar", methods=["POST"])
+@requer_login_medico
+def dora_assinar():
+    """v131: assinatura mensal da Dora (R$ 49) -- cartão recorrente ou Pix mensal, pelo Asaas."""
+    from app.services import dora_assinatura_service as ass
+    m = db.get_medico_by_id(medico_logado_id())
+    try:
+        return jsonify(ass.assinar(m, (request.get_json(force=True) or {}).get("forma", "")))
+    except ass.AssinaturaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+
+
+@medico_painel_bp.route("/api/perfil/dora-cancelar-assinatura", methods=["POST"])
+@requer_login_medico
+def dora_cancelar_assinatura():
+    from app.services import dora_assinatura_service as ass
+    m = db.get_medico_by_id(medico_logado_id())
+    if not m.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    try:
+        ass.cancelar(m)
+    except ass.AssinaturaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+    return jsonify({"resultado": "Renovação cancelada. A Dora continua ativa até o último dia já pago."})
+
+
+@medico_painel_bp.route("/api/perfil/dora-atualizar", methods=["POST"])
+@requer_login_medico
+def dora_atualizar_pagamento():
+    """Plano B do webhook: o médico clica 'Já paguei' e o sistema confere no Asaas."""
+    from app.services import dora_assinatura_service as ass
+    m = db.get_medico_by_id(medico_logado_id())
+    if not m.get("dora_liberada"):
+        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
+    try:
+        achou = ass.sincronizar(m)
+    except Exception as e:
+        return jsonify({"erro": f"Não consegui conferir agora: {e}"}), 502
+    return jsonify({"resultado": "Pagamento confirmado." if achou else "Ainda não vi o pagamento. Se acabou de pagar, aguarde alguns minutos."})
 
 
 @medico_painel_bp.route("/api/perfil/dora", methods=["POST"])
@@ -364,6 +460,11 @@ def salvar_opcao_dora():
     if not m.get("dora_liberada"):
         return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     ativa = bool((request.get_json(force=True) or {}).get("ativa"))
+    if ativa:
+        from app.services import dora_assinatura_service as _ass
+        falta = _ass.faltando_para_dora(m)
+        if falta:
+            return jsonify({"erro": "Para ativar a Dora, preencha em Meus dados: " + "; ".join(falta) + "."}), 400
     db.get_client().table("medicos").update({"dora_ativa": ativa}).eq("id", m["id"]).execute()
     return jsonify({"resultado": "Opção salva.", "ativa": ativa})
 

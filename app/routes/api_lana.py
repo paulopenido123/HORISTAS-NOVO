@@ -21,6 +21,8 @@ api_lana_bp = Blueprint("api_lana", __name__, url_prefix="/api/lana")
 def _chave(view):
     @wraps(view)
     def w(*a, **k):
+        if not Config.LANA_HABILITADA:  # v131: Lana suspensa
+            return jsonify({"erro": "A Lana está suspensa no momento.", "codigo": "lana_suspensa"}), 503
         esperada = Config.LANA_API_KEY or ""
         recebida = request.headers.get("X-API-Key", "")
         if not esperada or not hmac.compare_digest(recebida.encode(), esperada.encode()):

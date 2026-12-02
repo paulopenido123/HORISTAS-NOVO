@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v136 — Cartão da Dora redesenhado (Meus dados) e botão ON/OFF nas cores padrão
+- **Meus dados → Assistentes de WhatsApp:** novo visual conforme o desenho do Paulo: cabeçalho com ícone e selo "Serviço Ativo/Inativo", cartão da Dora com avatar, preço (R$ 49,00/mês), faixa de situação da assinatura, três botões grandes (cartão, Pix, "Já paguei – confirmar"), "Cancelar renovação" em contorno e a caixa "Permitir que a Dora agende…" com a linha verde "Dora liberada para agendar na sua agenda". Funciona no celular. **Foto da Dora:** hoje aparece um círculo com "D"; para pôr a foto, salvar o arquivo como `app/static/images/dora.png` (aparece sozinho).
+- **Admin → Clientes:** botão "Dora ON/OFF" nas mesmas cores de "Liberar acesso" (verde-água #0EA5A0) e "Bloquear acesso" (vermelho #B33).
+- Sem SQL novo; sem mudança de regra.
+
 ## v135 — Pagamento é o único pré-requisito da Dora; pendências do cadastro viram aviso (não bloqueio)
 - **Caso real (02/12/2026):** o médico Paulo estava ON, com caixa marcada, mas sem "valor da consulta particular" e a Dora não o achava. Nova regra do Paulo: o **único pré-requisito é o pagamento** (ON). Especialidade, forma de atendimento e valor da consulta **não bloqueiam mais** a assinatura, a ativação nem a busca da Dora.
 - **Aviso ao médico (só quem contratou a Dora / está ON):** faixa vermelha no dashboard listando o que falta; botão **"Meus dados" pisca**; em Meus dados os campos (especialidade, convênios/formas de pagamento, valor da consulta) ficam **em vermelho** com "A Dora precisa desta informação" até serem preenchidos (não impedem salvar). Some sozinho ao preencher.

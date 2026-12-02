@@ -61,6 +61,36 @@
   label.label-erro { color:#E53935 !important; }
   #card-documento.campo-erro-card { border:2px solid #E53935 !important; background:#FFF5F5 !important; box-shadow:0 0 0 4px rgba(229,57,53,.18) !important; }
   .msg-erro { color:#E53935; font-size:12.5px; font-weight:600; margin:5px 0 0; }
+
+  /* v136: cartão da Dora no formato do desenho do Paulo */
+  .wa-topo{display:flex;align-items:center;gap:14px;margin-bottom:16px;flex-wrap:wrap}
+  .wa-ic{width:46px;height:46px;border-radius:50%;background:#25D366;display:flex;align-items:center;justify-content:center;flex:none}
+  .wa-t{flex:1;min-width:200px}.wa-t h2{font-size:20px;margin:0}.wa-s{font-size:13px;color:var(--ink-muted)}
+  .wa-badge{padding:8px 16px;border-radius:999px;font-weight:700;font-size:13.5px;font-family:var(--display)}
+  .wa-badge.on{background:#DDF3E4;color:#0B7B45}.wa-badge.off{background:#EEF1F4;color:#62788A}
+  .dora-card{border:1px solid #DCE8EC;border-radius:18px;padding:18px;background:#fff;box-shadow:0 6px 22px rgba(16,42,67,.07)}
+  .dora-topo{display:flex;gap:16px;align-items:flex-start;flex-wrap:wrap}
+  .dora-avatar{width:96px;height:96px;border-radius:50%;background:linear-gradient(135deg,#BFE9E6,#7CCFC9);position:relative;overflow:hidden;flex:none;display:flex;align-items:center;justify-content:center}
+  .dora-avatar span{font-size:42px;font-weight:800;color:#0B6F6A;font-family:var(--display)}.dora-avatar img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+  .dora-corpo{flex:1;min-width:230px}.dora-titulo{display:flex;align-items:center;gap:10px}
+  .dora-ic{width:38px;height:38px;border-radius:10px;background:#D9F1EE;display:inline-flex;align-items:center;justify-content:center;font-size:20px}
+  .dora-titulo h3{font-size:21px;margin:0;color:#0B5F5B;font-family:var(--display)}.dora-titulo small{color:#102A43;font-weight:600}
+  .dora-corpo p{font-size:13.5px;line-height:1.5;color:#243B53;margin:8px 0 0}
+  .dora-preco{border-left:1px solid #E3ECF0;padding-left:18px;min-width:130px}.dora-preco .peq{font-size:13px;color:#62788A}
+  .dora-preco .val{font-size:30px;font-weight:800;color:#0B6F4A;font-family:var(--display);line-height:1.15}
+  @media (max-width:640px){.dora-preco{border-left:0;padding-left:0;display:flex;align-items:baseline;gap:8px}.dora-avatar{width:72px;height:72px}.dora-avatar span{font-size:30px}}
+  .dora-status{margin:14px 0;padding:11px 14px;border-radius:12px;font-size:14px;display:flex;gap:10px;align-items:center}
+  .dora-status.ok{background:#E3F6E5;color:#12351C}.dora-status.esp{background:#FFF4E5;color:#7A4B00}.dora-status.no{background:#FDECEA;color:#8A1F17}
+  .dora-pendente{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
+  .dora-botoes{display:flex;gap:12px;flex-wrap:wrap}
+  .dora-b{flex:1;min-width:190px;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-radius:14px;color:#fff;cursor:pointer;text-align:left;font-family:var(--display);box-shadow:0 5px 12px rgba(0,0,0,.16)}
+  .dora-b .i{font-size:26px;width:40px;text-align:center}.dora-b b{display:block;font-size:17px}.dora-b small{display:block;font-size:13px;opacity:.92;font-weight:400}
+  .dora-b.cartao{background:linear-gradient(180deg,#12936F,#0A6B58)}.dora-b.pix{background:linear-gradient(180deg,#34C25A,#169A3F)}.dora-b.conf{background:linear-gradient(180deg,#14A9A3,#0B7C86)}
+  .dora-cancelar{margin-top:12px;display:inline-flex;gap:8px;align-items:center;padding:12px 20px;border:1.5px solid #AEBBC5;border-radius:14px;background:#fff;color:#102A43;font-weight:700;font-size:16px;cursor:pointer;font-family:var(--display)}
+  .dora-hr{border:0;border-top:1px solid #E3ECF0;margin:16px 0}
+  .dora-check{display:flex!important;gap:12px;align-items:flex-start;text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-size:14px!important;color:#243B53!important;margin:0!important}
+  .dora-check input{width:22px;height:22px;margin-top:2px;accent-color:#1F6FEB;flex:none}
+  .dora-liberada{margin-top:10px;color:#0B7B45;font-size:14.5px;font-weight:600}
   .btn:disabled { background: var(--line-strong); color: var(--ink-faint); cursor: not-allowed; }
   #status-msg { font-size:13px; margin-top:4px; }
 
@@ -247,7 +277,9 @@
   </div>
   {% if true %}
   <div class="card" id="card-lana">
-    <h2>Assistentes de WhatsApp</h2>
+    <div class="wa-topo"><div class="wa-ic"><span style="font-size:25px;line-height:1">💬</span></div>
+      <div class="wa-t"><h2>Assistentes de WhatsApp</h2><div class="wa-s">Gerencie, ative e renove seus assistentes virtuais</div></div>
+      <div class="wa-badge {{ 'on' if dora_liberada else 'off' }}">{{ '✔ Serviço Ativo' if dora_liberada else '● Serviço Inativo' }}</div></div>
     {% if lana_liberada %}
     <h3 style="font-size:15px;margin:6px 0">Lana — alugar consultórios pelo WhatsApp</h3>
     <p style="font-size:13px;color:var(--ink-muted);margin-bottom:12px">
@@ -266,25 +298,34 @@
     <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Se esquecer, a Lana pode enviar um código para o seu e-mail cadastrado (nunca para outro) e você cria uma nova senha.</p>
     {% endif %}
     {% if true %}
-    <h3 style="font-size:15px;margin:16px 0 6px">Dora — agenda dos seus pacientes</h3>
-    <p style="font-size:13px;color:var(--ink-muted);margin-bottom:10px">A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
-      Ela passa a agendar assim que a assinatura é paga, e para quando o prazo pago acaba: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
-    {% if dora.faltando %}<div style="background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">Falta preencher (campos em vermelho acima) e salvar: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
-    <div style="font-size:13.5px;font-weight:600;margin-bottom:8px">
-      {% if dora.ativa_paga %}✅ Assinatura em dia — a Dora agenda para você até {{ dora.pago_ate }}.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}
-      {% elif dora.status == 'aguardando' %}⏳ Aguardando o pagamento da primeira cobrança.
-      {% else %}⚠️ Assinatura não ativa{% if dora.pago_ate %} (venceu em {{ dora.pago_ate }}){% endif %}: a Dora não agenda para você.{% endif %}
+    <div class="dora-card">
+      <div class="dora-topo">
+        <div class="dora-avatar"><img src="{{ url_for('static', filename='images/dora.png') }}" alt="Dora" onerror="this.remove()"><span>D</span></div>
+        <div class="dora-corpo">
+          <div class="dora-titulo"><span class="dora-ic">📅</span><h3>Dora <small>—</small> agenda dos seus pacientes</h3></div>
+          <p>A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
+            Ela passa a agendar assim que a assinatura é paga, e para quando o prazo pago acaba. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
+        </div>
+        <div class="dora-preco"><div class="peq">Assinatura mensal</div><div class="val">R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }}</div><div class="peq">por mês</div></div>
+      </div>
+      {% if dora.faltando %}<div class="dora-pendente">Falta preencher (campos em vermelho acima) e salvar: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
+      <div class="dora-status {{ 'ok' if dora.ativa_paga else ('esp' if dora.status == 'aguardando' else 'no') }}">
+        {% if dora.ativa_paga %}📅✅ <span><strong>Assinatura em dia</strong> — a Dora agenda para você até <strong>{{ dora.pago_ate }}</strong>.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}</span>
+        {% elif dora.status == 'aguardando' %}⏳ <span><strong>Aguardando o pagamento</strong> da primeira cobrança.</span>
+        {% else %}⚠️ <span><strong>Assinatura não ativa</strong>{% if dora.pago_ate %} (venceu em {{ dora.pago_ate }}){% endif %}: a Dora agenda só depois do pagamento.</span>{% endif %}
+      </div>
+      <div class="dora-botoes">
+        <button type="button" class="dora-b cartao" onclick="assinarDora('cartao')"><span class="i">💳</span><span><b>Assinar no cartão</b><small>Cobra todo mês sozinho</small></span></button>
+        <button type="button" class="dora-b pix" onclick="assinarDora('pix')"><span class="i">◆</span><span><b>Assinar no Pix</b><small>Um Pix por mês</small></span></button>
+        {% if dora.status in ('aguardando','ativa') %}<button type="button" class="dora-b conf" onclick="atualizarDora()"><span class="i">✔</span><span><b>Já paguei – confirmar</b></span></button>{% endif %}
+      </div>
+      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="dora-cancelar" onclick="cancelarDora()"><span>⊗</span> Cancelar renovação</button>{% endif %}
+      <hr class="dora-hr">
+      <label class="dora-check"><input type="checkbox" id="dora-ativa" {{ 'checked' if dora_ativa }}>
+        <span><strong>Permitir que a Dora agende, remarque e cancele consultas na minha agenda.</strong> Você recebe um e-mail e um aviso em vermelho no painel a cada agendamento. Desmarcado, ela não agenda nada para você.</span></label>
+      {% if dora_liberada and dora_ativa %}<div class="dora-liberada">✅ Dora liberada para <strong>agendar na sua agenda.</strong></div>{% endif %}
+      <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
     </div>
-    {% if true %}
-    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
-      <button type="button" class="btn" onclick="assinarDora('cartao')">Assinar no cartão (cobra todo mês sozinho)</button>
-      <button type="button" class="btn" style="background:#0B3A57" onclick="assinarDora('pix')">Assinar no Pix (um Pix por mês)</button>
-      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="btn" style="background:#8896a4" onclick="atualizarDora()">Já paguei — conferir</button>{% endif %}
-      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="btn" style="background:#c95050" onclick="cancelarDora()">Cancelar renovação</button>{% endif %}
-    </div>{% endif %}
-    <label style="font-size:13.5px;display:flex;gap:8px;align-items:flex-start"><input type="checkbox" id="dora-ativa" {{ 'checked' if dora_ativa }} style="margin-top:3px">
-      <span>Permitir que a Dora agende, remarque e cancele consultas na minha agenda. Você recebe um e-mail e um aviso em vermelho no painel a cada agendamento. Desmarcado, ela não agenda nada para você.</span></label>
-    <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
     {% endif %}
   </div>
   {% endif %}

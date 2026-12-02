@@ -26,7 +26,7 @@ MÉDICOS HORISTAS (sistema Horistas):
 ```
 
 ## Quem está liberado
-Só médicos com: liberado pelo admin (botão Dora na página do médico) + caixa ativada pelo médico + especialidade e forma de atendimento preenchidas + assinatura paga (R$ 49/mês) ou cortesia do admin.
+Só médicos com: liberado pelo admin (botão Dora na página do médico) + caixa ativada pelo médico + especialidade e forma de atendimento preenchidas + assinatura paga (R$ 49/mês) e valor da consulta particular preenchido.
 
 ## Pendências
 - Prompt único adaptado: PROMPT_DORA_UNICO_v131.txt (reenviar ao sistema mãe e criar as 7 ferramentas *_horista).

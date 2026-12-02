@@ -1,6 +1,6 @@
 """
 ASSINATURA DA DORA (v131, pedido do Paulo em 30/11/2026): R$ 49/mês via Asaas (cartão recorrente ou Pix mensal).
-A Dora só agenda para o médico enquanto houver pagamento em dia (ou cortesia dada pelo admin), com a Dora liberada pelo
+A Dora só agenda para o médico enquanto houver pagamento em dia (sem cortesia), com a Dora liberada pelo
 admin, ativada pelo médico e o cadastro apto (especialidade + forma de atendimento). Sem tolerância: passou o último dia
 coberto, ela deixa de agendar e de citar o nome do médico.
 """
@@ -25,9 +25,7 @@ def _d(v):
 
 
 def acesso_pago(m: dict) -> bool:
-    """Pagamento em dia (último dia coberto >= hoje) OU cortesia do admin."""
-    if m.get("dora_cortesia"):
-        return True
+    """Pagamento em dia (último dia coberto >= hoje). Não existe mais cortesia (removida na v132)."""
     ate = _d(m.get("dora_pago_ate"))
     return bool(ate and ate >= _hoje())
 
@@ -37,6 +35,12 @@ def faltando_para_dora(m: dict) -> list[str]:
     f = []
     if not (m.get("especialidade") or "").strip():
         f.append("especialidade")
+    try:
+        valor_ok = float(m.get("valor_consulta") or 0) > 0
+    except (TypeError, ValueError):
+        valor_ok = False
+    if not valor_ok:
+        f.append("valor da consulta particular")
     if not (m.get("convenios") or (m.get("formas_pagamento") or "").strip()):
         f.append("forma de atendimento (convênios aceitos e/ou formas de pagamento)")
     return f
@@ -115,8 +119,6 @@ def assinar(m: dict, forma: str) -> dict:
     f = faltando_para_dora(m)
     if f:
         raise AssinaturaErro("Antes de assinar, preencha em Meus dados: " + "; ".join(f) + ".")
-    if m.get("dora_cortesia"):
-        raise AssinaturaErro("Seu acesso à Dora é cortesia da Lifemax; não há o que assinar.")
     if m.get("dora_assinatura_id") and m.get("dora_assinatura_status") in ("ativa", "aguardando") and m.get("dora_assinatura_forma") == forma:
         cobs = asaas_client.cobrancas_da_assinatura(m["dora_assinatura_id"])
         pend = next((x for x in cobs if x.get("status") == "PENDING" and x.get("invoiceUrl")), None)
@@ -171,6 +173,6 @@ def sincronizar(m: dict) -> bool:
 
 def resumo_para_painel(m: dict) -> dict:
     ate = _d(m.get("dora_pago_ate"))
-    return {"preco": Config.DORA_PRECO_MENSAL, "cortesia": bool(m.get("dora_cortesia")), "ativa_paga": acesso_pago(m),
+    return {"preco": Config.DORA_PRECO_MENSAL, "cortesia": False, "ativa_paga": acesso_pago(m),
             "pago_ate": ate.strftime("%d/%m/%Y") if ate else None, "status": m.get("dora_assinatura_status"),
             "forma": m.get("dora_assinatura_forma"), "faltando": faltando_para_dora(m)}

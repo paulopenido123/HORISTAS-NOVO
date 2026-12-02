@@ -109,7 +109,11 @@ details.ajuste summary::-webkit-details-marker{display:none}
       <tbody>
         {% for m in medicos %}
         <tr>
-          <td data-label="Nome"><strong class="{{ 'nome-bloqueado' if not m.autorizado else '' }}">{{ m.nome }}</strong>{% if not m.ativo %}<br><span class="muted">(inativo)</span>{% endif %}
+          <td data-label="Nome"><strong class="{{ 'nome-bloqueado' if not m.autorizado else '' }}">{{ m.nome }}</strong>{% if admin_total %}
+            <form method="post" action="{{ url_for('admin.assistentes_cliente', medico_id=m.id) }}" style="display:inline-block;margin:0 0 0 8px;vertical-align:middle">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="quem" value="dora"><input type="hidden" name="liberar" value="{{ 0 if m.dora_liberada else 1 }}"><input type="hidden" name="volta" value="lista">
+              <button type="submit" title="{{ ('Dora ligada — clique para desligar. ' ~ ('Já pode agendar.' if not m.dora_falta else 'Ainda NÃO agenda: ' ~ m.dora_falta)) if m.dora_liberada else 'Dora desligada para este médico — clique para ligar' }}" style="padding:3px 9px;font-size:11px;font-weight:800;border:0;border-radius:999px;color:#fff;cursor:pointer;background:{{ '#0B7B45' if m.dora_liberada else '#C0392B' }}">Dora {{ 'ON' if m.dora_liberada else 'OFF' }}</button>
+            </form>{% endif %}{% if not m.ativo %}<br><span class="muted">(inativo)</span>{% endif %}
             <span class="ult-ativ">Última compra: {{ m.ultima_compra.strftime('%d/%m/%Y') if m.ultima_compra else 'nunca' }} · Última reserva: {{ m.ultima_reserva.strftime('%d/%m/%Y') if m.ultima_reserva else 'nunca' }}</span></td>
           <td data-label="Contato" class="muted">{{ m.telefone or '—' }}{% if m.email %}<br>{{ m.email }}{% if m.email_confirmado %} <span title="E-mail confirmado pelo médico">⭐</span>{% endif %}{% endif %}</td>
           <td data-label="Acesso">

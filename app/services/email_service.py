@@ -119,9 +119,13 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
                   anexos: list[tuple] | None = None,
                   imagens_inline: list[tuple] | None = None,
                   rodape_automatico: bool = True,
-                  responder_para: str | None = None) -> bool:
+                  responder_para: str | None = None,
+                  copia_oculta: list[str] | None = None) -> bool:
     """
     Envia um email para uma lista de destinatários.
+
+    copia_oculta (v144): endereços que recebem a mesma mensagem em CÓPIA OCULTA -- entram só no envelope do SMTP
+    (RCPT TO) e NUNCA nos cabeçalhos da mensagem, então nenhum destinatário vê o e-mail dos outros.
     Retorna True se enviou com sucesso, False se as credenciais SMTP
     não estiverem configuradas (não quebra o fluxo principal por isso).
 
@@ -145,6 +149,7 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
             _registrar_envio(destinatarios, assunto, "nao_configurado", "SMTP não configurado no servidor")
         return False
 
+    oculta = [e.strip() for e in (copia_oculta or []) if e and e.strip()]
     if not destinatarios:
         print("[email] Nenhum destinatário cadastrado — pulando envio.")
         return False
@@ -196,12 +201,12 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
             if Config.SMTP_PORT != 465:
                 server.starttls()
             server.login(Config.SMTP_USER, Config.SMTP_PASSWORD)
-            server.sendmail(Config.EMAIL_FROM, destinatarios, msg.as_string())
-        _registrar_envio(destinatarios, assunto, "enviado")
+            server.sendmail(Config.EMAIL_FROM, list(destinatarios) + oculta, msg.as_string())
+        _registrar_envio(list(destinatarios) + ([f"(+{len(oculta)} em cópia oculta)"] if oculta else []), assunto, "enviado")
         return True
     except Exception as e:
         print(f"[email] Erro ao enviar: {type(e).__name__}: {e}", flush=True)
-        _registrar_envio(destinatarios, assunto, "falhou", f"{type(e).__name__}: {e}")
+        _registrar_envio(list(destinatarios) + ([f"(+{len(oculta)} em cópia oculta)"] if oculta else []), assunto, "falhou", f"{type(e).__name__}: {e}")
         return False
 
 

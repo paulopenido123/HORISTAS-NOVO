@@ -846,6 +846,7 @@ _GRUPOS_MENSAGEM = [
     ('sem_compra', 'Sem comprar há N dias'),
     ('sem_reserva', 'Sem reservar há N dias'),
     ('manual', 'Escolher clientes manualmente'),
+    ('nenhum', 'Ninguém (usar só o campo "Receber cópia oculta")'),
 ]
 
 
@@ -854,6 +855,8 @@ def _clientes_para_mensagem(grupo: str, dias: int | None = None, ids: list[str] 
     from datetime import datetime, timedelta
     lista = [m for m in db.get_client().table('medicos').select('*').order('nome').execute().data if m.get('ativo')]
     agora = datetime.utcnow()
+    if grupo == 'nenhum':
+        return []
     if grupo == 'manual':
         escolhidos = set(ids or [])
         return [m for m in lista if m['id'] in escolhidos]
@@ -885,7 +888,7 @@ def _smtp_configurado() -> bool:
     return all([Config.SMTP_HOST, Config.SMTP_USER, Config.SMTP_PASSWORD, Config.EMAIL_FROM])
 
 
-@admin_bp.route('/mensagens')
+@admin_bp.route('/mensagens', methods=['GET', 'POST'])
 @_admin
 def mensagens():
     """v121: aba Mensagens -- escreve um e-mail e envia (um a um) para um grupo de clientes, pelo e-mail da Lifemax."""
@@ -897,9 +900,25 @@ def mensagens():
         historico, historico_ok = [], False
     clientes = [{'id': m['id'], 'nome': m.get('nome'), 'email': m.get('email') or ''}
                 for m in db.get_client().table('medicos').select('id,nome,email,ativo').order('nome').execute().data if m.get('ativo')]
+    # v144: vindo de Clientes ("Enviar mensagem para clientes marcados"), os e-mails dos marcados já entram no campo
+    # "Receber cópia oculta" (os que não têm e-mail cadastrado são avisados).
+    pre_emails, pre_sem_email = [], []
+    if request.method == 'POST':
+        vistos = set()
+        for mid in request.form.getlist('ids')[:2000]:
+            m = db.get_medico_by_id(mid)
+            if not m:
+                continue
+            e = (m.get('email') or '').strip()
+            if not e:
+                pre_sem_email.append(m.get('nome') or '')
+            elif e.lower() not in vistos:
+                vistos.add(e.lower())
+                pre_emails.append(e)
     return render_template('admin_mensagens.html', grupos=_GRUPOS_MENSAGEM, clientes=clientes, historico=historico,
                            historico_ok=historico_ok, smtp_ok=_smtp_configurado(), remetente=Config.EMAIL_FROM,
-                           resposta=Config.EMAIL_RESPOSTA)
+                           resposta=Config.EMAIL_RESPOSTA, contato=Config.EMAIL_CONTATO,
+                           pre_emails=pre_emails, pre_sem_email=pre_sem_email, veio_de_clientes=(request.method == 'POST'))
 
 
 @admin_bp.route('/mensagens/testar-smtp', methods=['POST'])
@@ -926,6 +945,62 @@ def mensagens_previa():
     com_email = [m for m in sel if (m.get('email') or '').strip()]
     return jsonify({'total': len(sel), 'com_email': len(com_email), 'sem_email': [m['nome'] for m in sel if not (m.get('email') or '').strip()][:30],
                     'ids': [m['id'] for m in com_email], 'precisa_dias': grupo in ('sem_compra', 'sem_reserva') and not dias})
+
+
+@admin_bp.route('/mensagens/enviar-oculta', methods=['POST'])
+@_admin
+def mensagens_enviar_oculta():
+    """v144: UM e-mail para o endereço de contato da Lifemax (visível) com todos os clientes em CÓPIA OCULTA -- os clientes
+    não veem os e-mails uns dos outros. A tela manda em lotes de até 50 endereços (limite de destinatários dos provedores)."""
+    import re
+    from app.services import email_service
+    if not _smtp_configurado():
+        return jsonify({'erro': 'O envio de e-mails ainda não está configurado no Render (SMTP).'}), 400
+    assunto = (request.form.get('assunto') or '').strip()
+    mensagem = (request.form.get('mensagem') or '').strip()
+    if not assunto or not mensagem:
+        return jsonify({'erro': 'Preencha o assunto e a mensagem.'}), 400
+    padrao = re.compile(r'^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$')
+    emails, invalidos, vistos = [], [], set()
+    for bruto in request.form.getlist('emails'):
+        for e in re.split(r'[;,\s]+', bruto or ''):
+            e = e.strip()
+            if not e:
+                continue
+            if not padrao.match(e):
+                invalidos.append(e)
+            elif e.lower() not in vistos:
+                vistos.add(e.lower())
+                emails.append(e)
+    if not emails:
+        return jsonify({'erro': 'Nenhum e-mail válido na cópia oculta.', 'invalidos': invalidos}), 400
+    if len(emails) > 60:
+        return jsonify({'erro': 'No máximo 60 endereços por envio; a tela divide em lotes automaticamente.'}), 400
+    foto = request.files.get('imagem')
+    imagens = None
+    if foto and foto.filename:
+        if not (foto.mimetype or '').startswith('image/'):
+            return jsonify({'erro': 'O arquivo anexado precisa ser uma imagem.'}), 400
+        dados = foto.read()
+        if len(dados) > 3 * 1024 * 1024:
+            return jsonify({'erro': 'A imagem passa de 3 MB.'}), 400
+        imagens = [('msg0', dados, foto.mimetype)]
+    esc = email_service._esc
+    paragrafos = ''.join(f'<p style="margin:0 0 12px">{esc(l)}</p>' for l in mensagem.splitlines() if l.strip())
+    img_html = '<p><img src="cid:msg0" style="max-width:100%;border-radius:8px"></p>' if imagens else ''
+    corpo = (f'<div style="font-family:Arial,sans-serif;color:#102A43;max-width:560px;font-size:15px;line-height:1.55">'
+             f'<p style="margin:0 0 12px">Olá!</p>{img_html}{paragrafos}'
+             f'<p style="margin:22px 0 0;color:#33566a">Equipe Lifemax Consultórios<br>'
+             f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or Config.EMAIL_CONTATO)}).</span></p></div>')
+    try:
+        ok = email_service.enviar_email([Config.EMAIL_CONTATO], assunto, corpo, imagens_inline=imagens, rodape_automatico=False,
+                                        responder_para=Config.EMAIL_RESPOSTA or Config.EMAIL_CONTATO, copia_oculta=emails)
+    except Exception as e:
+        print(f'[mensagens] cópia oculta falhou: {type(e).__name__}: {e}', flush=True)
+        ok = False
+    if not ok:
+        return jsonify({'erro': 'Não consegui enviar este lote. Veja o motivo em "Últimos envios".', 'invalidos': invalidos}), 502
+    return jsonify({'enviados': len(emails), 'invalidos': invalidos})
 
 
 @admin_bp.route('/mensagens/enviar', methods=['POST'])

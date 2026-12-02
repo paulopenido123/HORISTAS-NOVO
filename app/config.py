@@ -24,7 +24,7 @@ os.environ.setdefault("OAUTHLIB_RELAX_TOKEN_SCOPE", "1")
 
 class Config:
     # v128: versão publicada (atualizar a cada versão nova; /versao.json mostra isso e o navegador avisa quem está com aba velha)
-    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v143")
+    VERSAO_SISTEMA = os.getenv("VERSAO_SISTEMA", "v144")
     # --- WhatsApp Cloud API (Meta oficial) ---
     WHATSAPP_TOKEN = os.getenv("WHATSAPP_TOKEN")
     WHATSAPP_PHONE_NUMBER_ID = os.getenv("WHATSAPP_PHONE_NUMBER_ID")
@@ -80,6 +80,8 @@ class Config:
     EMAIL_FROM = os.getenv("EMAIL_FROM")
     # v121: endereço que recebe as respostas das mensagens enviadas em Admin > Mensagens (padrão: o próprio EMAIL_FROM)
     EMAIL_RESPOSTA = os.getenv("EMAIL_RESPOSTA") or os.getenv("EMAIL_FROM")
+    # v144: endereço que aparece como destinatário visível nos envios com cópia oculta (Admin > Clientes > Mensagens)
+    EMAIL_CONTATO = os.getenv("EMAIL_CONTATO") or "contato@lifemaxconsultorios.com.br"
 
     # --- Asaas (PIX) ---
     ASAAS_API_KEY = os.getenv("ASAAS_API_KEY")

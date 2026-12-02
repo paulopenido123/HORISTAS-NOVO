@@ -480,6 +480,12 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v144 — Enviar mensagem para clientes marcados, com cópia oculta (02/12/2026)
+- **Admin > Clientes:** caixinha pequena em cada cliente, "Selecionar todos da lista abaixo" no topo (marca só os clientes visíveis, já com os filtros) e o botão **"Enviar mensagem para clientes marcados"**, que abre a tela Mensagens.
+- **Admin > Mensagens:** novo campo **"Receber cópia oculta"** abaixo de "Para quem enviar", já preenchido com os e-mails dos marcados (quem não tem e-mail é avisado). Opção "Ninguém" em "Para quem enviar" para usar só esse campo.
+- **Envio:** com o campo preenchido, o sistema manda UM e-mail para `contato@lifemaxconsultorios.com.br` (variável opcional `EMAIL_CONTATO`) e todos os clientes recebem em CÓPIA OCULTA: os endereços vão só no envelope do SMTP, nunca nos cabeçalhos nem no corpo, então ninguém vê o e-mail dos outros. Lotes de até 50 endereços por e-mail (limite dos provedores). O admin escreve o título (assunto), a mensagem e, se quiser, uma imagem.
+- `email_service.enviar_email` ganhou o parâmetro `copia_oculta`.
+
 ## v143 — Filtro "Dora ON / Dora OFF" em Clientes (02/12/2026)
 - Em `/admin/clientes` há um novo filtro **Dora** (Todos / Dora ON / Dora OFF), que usa o mesmo estado do botão "Dora ON/OFF" de cada cliente (`dora_liberada`). Combina com os outros filtros e com a busca; é mantido ao ligar/desligar a Dora de alguém.
 

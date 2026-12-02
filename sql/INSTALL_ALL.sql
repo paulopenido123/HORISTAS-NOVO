@@ -1073,6 +1073,14 @@ alter table consultas_horista add column if not exists endereco text;
 
 
 -- ============================================================
+-- migration_dora_expiracao.sql
+-- ============================================================
+
+-- v132: guarda até que prazo pago já foi "desligado" (Dora OFF), para o admin poder religar à mão sem o sistema desligar de novo.
+alter table medicos add column if not exists dora_expirado_ate date;
+
+
+-- ============================================================
 -- migration_emails_enviados.sql
 -- ============================================================
 

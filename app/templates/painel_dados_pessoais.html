@@ -245,7 +245,7 @@
     <div id="doc-msg" style="font-size:13px;margin-top:10px"></div>
     <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Formatos: PDF, JPG ou PNG, até 4 MB. Os dados são usados só para validar o seu cadastro profissional (LGPD).</p>
   </div>
-  {% if lana_liberada or dora_liberada %}
+  {% if true %}
   <div class="card" id="card-lana">
     <h2>Assistentes de WhatsApp</h2>
     {% if lana_liberada %}
@@ -265,7 +265,7 @@
     <div id="lana-msg" style="font-size:13px;margin-top:10px"></div>
     <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Se esquecer, a Lana pode enviar um código para o seu e-mail cadastrado (nunca para outro) e você cria uma nova senha.</p>
     {% endif %}
-    {% if dora_liberada %}
+    {% if true %}
     <h3 style="font-size:15px;margin:16px 0 6px">Dora — agenda dos seus pacientes</h3>
     <p style="font-size:13px;color:var(--ink-muted);margin-bottom:10px">A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
       Ela só agenda enquanto a assinatura estiver em dia: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
@@ -533,7 +533,7 @@ document.querySelectorAll('#link-sair, #link-voltar, .nav-inf a').forEach(_autoS
 })();
 </script>
 <script>
-{% if lana_liberada or dora_liberada %}
+{% if true %}
 var _bl = document.getElementById('btn-lana'); if (_bl) _bl.addEventListener('click', async function () {
   const msg = document.getElementById('lana-msg'); msg.style.color = '#555'; msg.textContent = 'Salvando...';
   try {

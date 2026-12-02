@@ -68,7 +68,7 @@ def painel():
     except Exception:
         enderecos_consultorio = {}
     dora_consultas, dora_por_reserva = [], {}
-    if medico.get("dora_liberada"):
+    if True:  # v132: quem já tem consultas da Dora as vê mesmo se a Dora estiver OFF (ex.: assinatura vencida)
         try:
             from app.services import agenda_horista_service as _ag
             dora_consultas = _ag.consultas_futuras_do_medico(mid)
@@ -341,7 +341,7 @@ def pagina_consultas_dora():
     from flask import abort
     from app.services import agenda_horista_service as ag
     medico = db.get_medico_by_id(medico_logado_id())
-    if not medico.get("dora_liberada"):
+    if not medico.get("dora_liberada") and not ag.listar_do_medico(medico["id"]):
         abort(404)
     consultas = ag.listar_do_medico(medico["id"])
     novas_ids = {c["id"] for c in consultas if c.get("visto_em") is None and c["status"] == "agendada"}
@@ -366,8 +366,6 @@ def pagina_consultas_dora():
 def horarios_para_alterar_consulta_dora(consulta_id):
     from app.services import agenda_horista_service as ag
     medico = db.get_medico_by_id(medico_logado_id())
-    if not medico.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     return jsonify({"horarios": [{k: x[k] for k in ("data", "horario", "sala")} for x in ag.horarios_livres(medico["id"])[:80]]})
 
 
@@ -376,8 +374,6 @@ def horarios_para_alterar_consulta_dora(consulta_id):
 def alterar_consulta_dora(consulta_id):
     from app.services import agenda_horista_service as ag
     medico = db.get_medico_by_id(medico_logado_id())
-    if not medico.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     b = request.get_json(force=True) or {}
     try:
         p = ag.alterar_horario_pelo_medico(consulta_id, medico["id"], b.get("data", ""), b.get("horario", ""))
@@ -392,8 +388,6 @@ def alterar_consulta_dora(consulta_id):
 def cancelar_consulta_dora(consulta_id):
     from app.services import agenda_horista_service as ag
     medico = db.get_medico_by_id(medico_logado_id())
-    if not medico.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     try:
         ag.cancelar_pelo_medico(consulta_id, medico["id"])
     except ag.AgendaErro as e:
@@ -405,8 +399,11 @@ def cancelar_consulta_dora(consulta_id):
 
 
 def _dora_resumo(medico: dict):
-    if not medico.get("dora_liberada"):
-        return None
+    try:
+        from app.services import dora_assinatura_service as _a0
+        _a0.expirar_vencidas()
+    except Exception:
+        pass
     from app.services import dora_assinatura_service as ass
     return ass.resumo_para_painel(medico)
 
@@ -428,8 +425,6 @@ def dora_assinar():
 def dora_cancelar_assinatura():
     from app.services import dora_assinatura_service as ass
     m = db.get_medico_by_id(medico_logado_id())
-    if not m.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     try:
         ass.cancelar(m)
     except ass.AssinaturaErro as e:
@@ -443,8 +438,6 @@ def dora_atualizar_pagamento():
     """Plano B do webhook: o médico clica 'Já paguei' e o sistema confere no Asaas."""
     from app.services import dora_assinatura_service as ass
     m = db.get_medico_by_id(medico_logado_id())
-    if not m.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     try:
         achou = ass.sincronizar(m)
     except Exception as e:
@@ -457,8 +450,6 @@ def dora_atualizar_pagamento():
 def salvar_opcao_dora():
     """v129: o médico (só se o admin liberou a Dora) escolhe se quer que a Dora agende/remarque/cancele consultas dele."""
     m = db.get_medico_by_id(medico_logado_id())
-    if not m.get("dora_liberada"):
-        return jsonify({"erro": "Recurso não disponível para este cadastro."}), 403
     ativa = bool((request.get_json(force=True) or {}).get("ativa"))
     if ativa:
         from app.services import dora_assinatura_service as _ass

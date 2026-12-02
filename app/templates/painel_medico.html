@@ -406,7 +406,7 @@ if ("serviceWorker" in navigator) {
   </div>
   {% endif %}
 
-  {% if medico.dora_liberada and dora_consultas %}
+  {% if dora_consultas %}
   <div class="painel" id="dora-aviso" style="border:2px solid #D32F2F;background:#FFF5F5;padding:14px 16px;margin-bottom:14px">
     <div style="color:#C62828;font-weight:800;font-size:15px;margin-bottom:8px">{% set novas = dora_consultas|selectattr('nova')|list %}{% if novas %}🔴 {{ novas|length }} consulta(s) NOVA(S) agendada(s) pela Dora{% else %}📅 Consultas agendadas pela Dora{% endif %}</div>
     {% for c in dora_consultas[:8] %}

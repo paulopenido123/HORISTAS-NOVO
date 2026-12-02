@@ -246,6 +246,8 @@ def clientes():
     abaixo) pra creditar/debitar saldo manualmente sem precisar mexer
     direto no banco (ex: crédito de teste, cortesia, correção de erro).
     """
+    from app.services import dora_assinatura_service as _ass0
+    _ass0.expirar_vencidas()  # v132: prazo da Dora vencido -> OFF
     busca = (request.args.get('busca') or '').strip().lower()
     lista = db.get_client().table('medicos').select('*').order('nome').execute().data
     if busca:
@@ -284,8 +286,6 @@ def clientes():
             _f = []
             if not _m.get('dora_ativa'):
                 _f.append('o médico não marcou "permitir que a Dora agende" em Meus dados')
-            if not _ass.acesso_pago(_m):
-                _f.append('assinatura de R$ 49 não está em dia')
             _f += ['falta ' + x for x in _ass.faltando_para_dora(_m)]
             _m['dora_falta'] = '; '.join(_f)
     # v119: filtros combináveis -- aguardando liberação / sem comprar há N dias / sem reservar há N dias / com ou sem saldo.

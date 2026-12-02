@@ -47,8 +47,10 @@ def faltando_para_dora(m: dict) -> list[str]:
 
 
 def dora_pode_agendar(m: dict) -> bool:
+    """v132: o "Dora ON" é o interruptor. Pagamento liga sozinho, vencimento desliga sozinho (expirar_vencidas) e o admin
+    liga/desliga à mão a qualquer momento, com ou sem pagamento."""
     return bool(m and m.get("dora_liberada") and m.get("dora_ativa") and m.get("autorizado") is not False
-                and acesso_pago(m) and not faltando_para_dora(m))
+                and not faltando_para_dora(m))
 
 
 def _adicionar_mes(d: date) -> date:
@@ -95,6 +97,11 @@ def registrar_pagamento(pagamento: dict, estornado: bool = False) -> bool:
                 raise
     ate = recalcular_pago_ate(m["id"])
     c.table("medicos").update({"dora_assinatura_status": "ativa" if (ate and ate >= _hoje()) else "aguardando"}).eq("id", m["id"]).execute()
+    if ate and ate >= _hoje():
+        if novo:  # pagou: Dora ON (e o médico já fica com a caixa "permitir" marcada; ele pode desmarcar)
+            c.table("medicos").update({"dora_liberada": True, "dora_ativa": True}).eq("id", m["id"]).execute()
+    else:
+        expirar_vencidas(forcar=True)
     if novo and m.get("email"):
         try:
             from app.services import email_service
@@ -106,6 +113,34 @@ def registrar_pagamento(pagamento: dict, estornado: bool = False) -> bool:
     return True
 
 
+_ultima_expiracao = [0.0]
+
+
+def expirar_vencidas(forcar: bool = False) -> int:
+    """Desliga a Dora (OFF) de quem tem prazo pago vencido. Cada prazo é processado UMA vez (dora_expirado_ate): se o admin
+    religar à mão depois, o sistema não desliga de novo. Roda sob demanda (busca da Dora, lista de clientes, painel)."""
+    import time
+    if not forcar and time.time() - _ultima_expiracao[0] < 300:
+        return 0
+    _ultima_expiracao[0] = time.time()
+    n = 0
+    try:
+        c = db.get_client()
+        for m in c.table("medicos").select("id,dora_liberada,dora_pago_ate,dora_expirado_ate").eq("dora_liberada", True).execute().data:
+            ate = _d(m.get("dora_pago_ate"))
+            if not ate or ate >= _hoje():
+                continue
+            ja = _d(m.get("dora_expirado_ate"))
+            if ja and ja >= ate:
+                continue
+            c.table("medicos").update({"dora_liberada": False, "dora_expirado_ate": ate.isoformat()}).eq("id", m["id"]).execute()
+            print(f"[dora_assinatura] prazo vencido em {ate}: Dora OFF para {m['id']}", flush=True)
+            n += 1
+    except Exception as e:  # coluna nova ainda não criada no banco etc.: nunca derruba a tela
+        print(f"[dora_assinatura] expirar_vencidas ignorada: {e}", flush=True)
+    return n
+
+
 def assinatura_encerrada(subscription_id: str) -> None:
     db.get_client().table("medicos").update({"dora_assinatura_status": "cancelada"}).eq("dora_assinatura_id", subscription_id).execute()
 
@@ -114,8 +149,6 @@ def assinar(m: dict, forma: str) -> dict:
     """Cria a assinatura (ou reaproveita a pendente) e devolve o link seguro do Asaas para o médico pagar a 1ª cobrança."""
     if forma not in ("cartao", "pix"):
         raise AssinaturaErro("Escolha cartão ou Pix.")
-    if not m.get("dora_liberada"):
-        raise AssinaturaErro("Recurso não disponível para este cadastro.", 403)
     f = faltando_para_dora(m)
     if f:
         raise AssinaturaErro("Antes de assinar, preencha em Meus dados: " + "; ".join(f) + ".")

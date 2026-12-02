@@ -59,6 +59,9 @@ details.ajuste summary::-webkit-details-marker{display:none}
 .lista-selecao input{width:auto}
 .modal-acoes{display:flex;justify-content:flex-end;gap:8px;margin-top:18px}
 .modal-status{font-size:13px;margin-top:10px}
+.dora-btn{padding:3px 10px!important;font-size:11px!important;font-weight:800!important;border:0!important;border-radius:999px!important;color:#fff!important;cursor:pointer}
+.dora-btn.on{background:#0B7B45!important}
+.dora-btn.off{background:#D32F2F!important}
 </style><link rel="stylesheet" href="/static/css/base-mobile.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/css/admin-padrao.css"><link rel="stylesheet" href="/static/css/botoes-lifemax.css"></head><body>
 {% with titulo='Clientes', ativo='clientes' %}{% include '_admin_topo.html' %}{% endwith %}
 <div class="wrap">
@@ -112,7 +115,7 @@ details.ajuste summary::-webkit-details-marker{display:none}
           <td data-label="Nome"><strong class="{{ 'nome-bloqueado' if not m.autorizado else '' }}">{{ m.nome }}</strong>{% if admin_total %}
             <form method="post" action="{{ url_for('admin.assistentes_cliente', medico_id=m.id) }}" style="display:inline-block;margin:0 0 0 8px;vertical-align:middle">
               <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="quem" value="dora"><input type="hidden" name="liberar" value="{{ 0 if m.dora_liberada else 1 }}"><input type="hidden" name="volta" value="lista">
-              <button type="submit" title="{{ ('Dora ligada — clique para desligar. ' ~ ('Já pode agendar.' if not m.dora_falta else 'Ainda NÃO agenda: ' ~ m.dora_falta)) if m.dora_liberada else 'Dora desligada para este médico — clique para ligar' }}" style="padding:3px 9px;font-size:11px;font-weight:800;border:0;border-radius:999px;color:#fff;cursor:pointer;background:{{ '#0B7B45' if m.dora_liberada else '#C0392B' }}">Dora {{ 'ON' if m.dora_liberada else 'OFF' }}</button>
+              <button type="submit" title="{{ ('Dora ligada — clique para desligar. ' ~ ('Já pode agendar.' if not m.dora_falta else 'Ainda NÃO agenda: ' ~ m.dora_falta)) if m.dora_liberada else 'Dora desligada para este médico — clique para ligar' }}" class="dora-btn {{ 'on' if m.dora_liberada else 'off' }}">{{ '🟢 Dora ON' if m.dora_liberada else '🔴 Dora OFF' }}</button>
             </form>{% endif %}{% if not m.ativo %}<br><span class="muted">(inativo)</span>{% endif %}
             <span class="ult-ativ">Última compra: {{ m.ultima_compra.strftime('%d/%m/%Y') if m.ultima_compra else 'nunca' }} · Última reserva: {{ m.ultima_reserva.strftime('%d/%m/%Y') if m.ultima_reserva else 'nunca' }}</span></td>
           <td data-label="Contato" class="muted">{{ m.telefone or '—' }}{% if m.email %}<br>{{ m.email }}{% if m.email_confirmado %} <span title="E-mail confirmado pelo médico">⭐</span>{% endif %}{% endif %}</td>

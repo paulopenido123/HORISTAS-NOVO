@@ -67,6 +67,7 @@ def buscar_por_nome(nome: str) -> list[dict]:
     if len(nome) < 4:
         raise AgendaErro("Informe pelo menos 4 letras do nome do médico.")
     from app.services import dora_assinatura_service as ass
+    ass.expirar_vencidas()
     achados = (db.get_client().table("medicos").select("*").ilike("nome", f"%{nome}%")
                .eq("dora_liberada", True).eq("dora_ativa", True).limit(10).execute().data)
     saida = []

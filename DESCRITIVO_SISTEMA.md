@@ -480,6 +480,15 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v133 — Dora ON/OFF vira o interruptor (pagou = liga, venceu = desliga, admin manda)
+- **Interruptor único:** "Dora ON" (`dora_liberada`) basta para a Dora achar e agendar o médico (além da caixa "permitir" do médico, que o pagamento já marca, e do cadastro completo: especialidade, forma de atendimento e valor da consulta particular). A regra antiga "precisa estar com pagamento em dia" saiu da checagem: o pagamento agora **liga** o ON sozinho e o vencimento **desliga**.
+- **Pagou (webhook do Asaas ou "Já paguei"):** ON + caixa do médico marcada. **Prazo vencido:** OFF (`expirar_vencidas`, roda ao buscar da Dora, abrir a lista de clientes e abrir Meus dados; cada prazo é desligado uma vez só — `dora_expirado_ate`). **Admin** liga/desliga à mão na lista de clientes a qualquer hora, com ou sem pagamento; religado à mão, o sistema não desliga de novo o mesmo prazo.
+- **Plano visível para todos:** o bloco da Dora (R$ 49/mês, cartão/Pix) aparece em Meus dados para **todos** os médicos (senão quem está OFF não teria como pagar). As consultas já marcadas e a faixa vermelha continuam visíveis mesmo com a Dora OFF.
+- **Botão:** classes `.dora-btn on/off` com `!important` (🟢 verde ON / 🔴 vermelho OFF).
+- **Por que a Dora não achava o médico:** ao tirar a cortesia, o médico sem pagamento deixou de aparecer na busca mesmo com o botão ON.
+- SQL novo: `sql/migration_dora_expiracao.sql` (coluna `dora_expirado_ate`). Sem a coluna o sistema segue funcionando, só não desliga os vencidos.
+- Testes: teste_v133 (~45 verificações); teste_v130 ajustado (consultas da Dora agora não dão 403 a quem está OFF).
+
 ## v132 — Botão "Dora ON/OFF" na lista de clientes, valor da consulta obrigatório, sem cortesia
 - **Dora ON/OFF:** botão ao lado do nome do cliente em Admin → Clientes (verde = ON, vermelho = OFF; só admin total). Substitui o botão "liberar Dora" da página do médico. O balão mostra se ela já pode agendar ou o que falta (médico não marcou a caixa, assinatura vencida, falta especialidade/forma de atendimento/valor). Desligar derruba tudo e desmarca a escolha do médico.
 - **Valor da consulta particular** (campo já existente em Meus dados, agora com esse nome): sem ele o médico **não consegue assinar a Dora nem ativá-la** (`faltando_para_dora`) e a Dora não agenda.

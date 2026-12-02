@@ -186,8 +186,8 @@ def api_dora_reservar():
 
 # ---------------------------------------------------------------------------
 # v130 -- Agenda simples de médicos horistas (Dora agenda PACIENTES dentro das horas de consultório que o médico reservou).
-# Só vale para médicos com Dora liberada pelo admin E ativada por eles. NÃO existe busca por especialidade: a Dora só
-# encontra o médico quando o paciente diz o nome (/horista/buscar).
+# Só vale para médicos que aceitaram o termo, com Dora ON e permitida. v140: além do nome (/horista/buscar), a Dora
+# também indica horistas por ESPECIALIDADE (/horista/por-especialidade), só quem tem horário em aberto.
 # ---------------------------------------------------------------------------
 from app.services import agenda_horista_service as _ag
 from app.services.agenda_horista_service import AgendaErro as _AgendaErro
@@ -213,6 +213,14 @@ def _body():
 def horista_buscar():
     """Paciente pediu um médico PELO NOME: devolve (no máximo 3) médicos horistas liberados que batem com o nome."""
     return jsonify({"medicos": _ag.buscar_por_nome(request.args.get("nome", ""))})
+
+
+@api_dora_bp.route("/horista/por-especialidade", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_por_especialidade():
+    """v140: paciente pediu uma ESPECIALIDADE: devolve (no máximo 5) médicos horistas que usam a Dora e têm horário em aberto."""
+    return jsonify({"medicos": _ag.buscar_por_especialidade(request.args.get("especialidade", ""))})
 
 
 @api_dora_bp.route("/horista/horarios", methods=["GET"])

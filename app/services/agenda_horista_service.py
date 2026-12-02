@@ -419,11 +419,20 @@ def salvar_ocupadas(medico_id: str, reserva_id: str, ocupadas: list[str]) -> dic
     validas = {j["horario"] for j in info["janelas"] if not j["da_dora"]}
     quer = {_s(h, 5) for h in (ocupadas or [])} & validas
     c = db.get_client()
+    antes = {}
+    try:  # v140: quem já tinha paciente anexado continua com ele
+        antes = {_s(x["horario"], 5): x.get("paciente_id") for x in c.table("horista_slots_ocupados").select("horario,paciente_id")
+                 .eq("medico_id", medico_id).eq("data", info["data"]).execute().data}
+    except Exception:
+        antes = {}
     for h in validas:
         c.table("horista_slots_ocupados").delete().eq("medico_id", medico_id).eq("data", info["data"]).eq("horario", h).execute()
     for h in sorted(quer):
         try:
-            c.table("horista_slots_ocupados").insert({"medico_id": medico_id, "data": info["data"], "horario": h}).execute()
+            linha = {"medico_id": medico_id, "data": info["data"], "horario": h}
+            if antes.get(h):
+                linha["paciente_id"] = antes[h]
+            c.table("horista_slots_ocupados").insert(linha).execute()
         except psycopg2.errors.UniqueViolation:
             pass
     return {"ocupadas": sorted(quer)}
@@ -459,4 +468,161 @@ def reservas_futuras_com_janelas(medico_id: str) -> list[dict]:
         if info["janelas"]:
             co = cons.get(r["consultorio_id"], {})
             saida.append({**info, "sala": co.get("nome"), "andar": co.get("andar")})
+    return saida
+
+
+# ---------- v140: agenda do médico por janela de consulta + paciente anexado ----------
+
+def agenda_janelas(medico: dict, reservas: list[dict]) -> dict[str, list[dict]]:
+    """Para cada reserva ativa: as janelas de consulta (tempo de consulta do médico) com o estado de cada uma:
+    'livre', 'paciente' (paciente do médico anexado), 'ocupado' (marcado "tenho paciente", sem nome) ou 'dora' (marcada pela Dora)."""
+    ativas = [r for r in reservas if r.get("status") != "cancelada"]
+    if not ativas:
+        return {}
+    c = db.get_client()
+    mid = medico["id"]
+    dur = duracao_consulta_min(medico)
+    datas = sorted({_s(r["data"], 10) for r in ativas})
+    d0, d1 = datas[0], datas[-1]
+    slots = {}
+    try:
+        for x in c.table("horista_slots_ocupados").select("*").eq("medico_id", mid).gte("data", d0).lte("data", d1).execute().data:
+            slots[(_s(x["data"], 10), _s(x["horario"], 5))] = x.get("paciente_id")
+    except Exception as e:
+        print(f"[agenda_horista] janelas: horários ocupados indisponíveis: {e}", flush=True)
+    dora = {}
+    try:
+        for x in c.table("consultas_horista").select("*").eq("medico_id", mid).eq("status", "agendada").gte("data", d0).lte("data", d1).execute().data:
+            dora[(_s(x["data"], 10), _s(x["horario"], 5))] = x
+    except Exception as e:
+        print(f"[agenda_horista] janelas: consultas da Dora indisponíveis: {e}", flush=True)
+    pacs = {}
+    ids = [pid for pid in slots.values() if pid]
+    if ids:
+        try:
+            for p in c.table("pacientes").select("id,nome_completo,telefone,email").eq("medico_id", mid).execute().data:
+                pacs[str(p["id"])] = p
+        except Exception as e:
+            print(f"[agenda_horista] janelas: pacientes indisponíveis: {e}", flush=True)
+    saida = {}
+    for r in ativas:
+        dia = _s(r["data"], 10)
+        lista = []
+        for hora in _horas_da_reserva(r):
+            for j in _janelas(hora, dur):
+                item = {"horario": j, "fim": _fim(j, dur), "estado": "livre", "nome": "", "telefone": "", "paciente_id": None, "email": ""}
+                if (dia, j) in dora:
+                    d = dora[(dia, j)]
+                    item.update(estado="dora", nome=d.get("paciente_nome") or "", telefone=d.get("paciente_telefone") or "")
+                elif (dia, j) in slots:
+                    pid = slots[(dia, j)]
+                    p = pacs.get(str(pid)) if pid else None
+                    if p:
+                        item.update(estado="paciente", nome=p["nome_completo"], telefone=p.get("telefone") or "", email=p.get("email") or "", paciente_id=str(pid))
+                    else:
+                        item["estado"] = "ocupado"
+                lista.append(item)
+        lista.sort(key=lambda x: x["horario"])
+        saida[str(r["id"])] = lista
+    return saida
+
+
+def janelas_livres_do_medico(medico_id: str, limite: int = 60) -> list[dict]:
+    """Janelas SEM paciente das reservas futuras do médico (lista do "Cadastrar paciente")."""
+    out = []
+    for r in reservas_futuras_com_janelas(medico_id):
+        for j in r["janelas"]:
+            if not j["ocupada"] and not j["da_dora"]:
+                out.append({"reserva_id": r["reserva_id"], "data": r["data"], "horario": j["horario"], "fim": j["fim"], "sala": r.get("sala")})
+    out.sort(key=lambda x: (x["data"], x["horario"]))
+    return out[:limite]
+
+
+def anexar_paciente(medico_id: str, reserva_id: str, horario: str, paciente_id: str) -> dict:
+    """Coloca um paciente cadastrado do médico numa janela livre (ou troca o paciente de uma janela dele). A Dora deixa de oferecer a janela."""
+    info = janelas_da_reserva(medico_id, reserva_id)
+    horario = _s(horario, 5)
+    jan = next((j for j in info["janelas"] if j["horario"] == horario), None)
+    if not jan:
+        raise AgendaErro("Esse horário não existe nessa reserva.", 400)
+    if jan["da_dora"]:
+        raise AgendaErro("Esse horário já tem uma consulta marcada pela Dora.", 409)
+    c = db.get_client()
+    p = c.table("pacientes").select("id,medico_id").eq("id", paciente_id).execute().data
+    if not p or str(p[0]["medico_id"]) != str(medico_id):
+        raise AgendaErro("Paciente não encontrado.", 404)
+    c.table("horista_slots_ocupados").delete().eq("medico_id", medico_id).eq("data", info["data"]).eq("horario", horario).execute()
+    try:
+        c.table("horista_slots_ocupados").insert({"medico_id": medico_id, "data": info["data"], "horario": horario, "paciente_id": paciente_id}).execute()
+    except Exception as e:
+        # coluna paciente_id ainda não existe (SQL da v140 não rodado): marca o horário como ocupado, sem ligar o paciente
+        print(f"[agenda_horista] anexar sem paciente_id: {e}", flush=True)
+        c.table("horista_slots_ocupados").insert({"medico_id": medico_id, "data": info["data"], "horario": horario}).execute()
+        raise AgendaErro("O horário foi marcado como ocupado, mas para ligar o paciente é preciso rodar o SQL novo (v140) no Neon.", 503)
+    try:  # entra também na lista de pacientes da reserva (e-mail de confirmação)
+        c.table("reserva_pacientes").insert({"reserva_id": reserva_id, "paciente_id": paciente_id}).execute()
+    except Exception:
+        pass
+    return {"data": info["data"], "horario": horario}
+
+
+def soltar_janela(medico_id: str, reserva_id: str, horario: str) -> dict:
+    info = janelas_da_reserva(medico_id, reserva_id)
+    horario = _s(horario, 5)
+    jan = next((j for j in info["janelas"] if j["horario"] == horario), None)
+    if not jan:
+        raise AgendaErro("Esse horário não existe nessa reserva.", 400)
+    if jan["da_dora"]:
+        raise AgendaErro("Esse horário tem uma consulta da Dora: altere ou cancele em Consultas da Dora.", 409)
+    db.get_client().table("horista_slots_ocupados").delete().eq("medico_id", medico_id).eq("data", info["data"]).eq("horario", horario).execute()
+    return {"data": info["data"], "horario": horario}
+
+
+# ---------- v140: a Dora indica médicos horistas também por ESPECIALIDADE ----------
+
+def _norm_txt(t: str) -> str:
+    import unicodedata
+    return "".join(ch for ch in unicodedata.normalize("NFD", (t or "").lower()) if unicodedata.category(ch) != "Mn").strip()
+
+
+def especialidade_bate(do_medico: str, pedida: str) -> bool:
+    """Cardiologia = Cardiologista = cardiologia clínica: compara sem acento e pelo começo da palavra (mín. 6 letras)."""
+    a, b = _norm_txt(do_medico), _norm_txt(pedida)
+    if not a or not b:
+        return False
+    if b in a or a in b:
+        return True
+    pa = [w for w in a.replace("/", " ").replace("-", " ").split() if len(w) >= 6]
+    pb = [w for w in b.replace("/", " ").replace("-", " ").split() if len(w) >= 6]
+    for x in pa:
+        for y in pb:
+            n = 0
+            while n < min(len(x), len(y)) and x[n] == y[n]:
+                n += 1
+            if n >= 6:
+                return True
+    return False
+
+
+def buscar_por_especialidade(especialidade: str) -> list[dict]:
+    """v140: médicos horistas que USAM a Dora (termo aceito, ON, permitido) com especialidade igual à pedida e pelo menos um horário em aberto."""
+    esp = " ".join((especialidade or "").split())
+    if len(esp) < 4:
+        raise AgendaErro("Informe a especialidade (mínimo 4 letras).")
+    from app.services import dora_assinatura_service as ass
+    achados = db.get_client().table("medicos").select("*").eq("dora_liberada", True).eq("dora_ativa", True).limit(300).execute().data
+    saida = []
+    for m in achados:
+        if not ass.dora_pode_agendar(m) or not especialidade_bate(m.get("especialidade"), esp):
+            continue
+        try:
+            h = horarios_livres(m["id"], limite=1)
+        except Exception:
+            h = []
+        if not h:
+            continue  # só entra quem tem horário em aberto
+        saida.append({"id": m["id"], "nome": m["nome"], "especialidade": m.get("especialidade"), "tem_horarios": True,
+                      "proximo_horario": {"data": h[0]["data"], "horario": h[0]["horario"]}, "atendimento": info_atendimento(m)})
+        if len(saida) == 5:
+            break
     return saida

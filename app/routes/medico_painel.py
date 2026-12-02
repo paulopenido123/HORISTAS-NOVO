@@ -81,7 +81,14 @@ def painel():
         dora_pendencias = _ad.pendencias_dora(medico)
     except Exception:
         dora_pendencias = []
-    return render_template("painel_medico.html", dora_pendencias=dora_pendencias, dora_consultas=dora_consultas, dora_quadro=sorted(dora_consultas, key=lambda c: str(c.get('criado_em') or ''), reverse=True)[:3], dora_por_reserva=dora_por_reserva,
+    dora_janelas = None  # v140: agenda por janela de consulta (só para quem usa a Dora)
+    if medico.get("dora_contrato_aceito_em"):
+        try:
+            from app.services import agenda_horista_service as _ag2
+            dora_janelas = _ag2.agenda_janelas(medico, reservas)
+        except Exception as e:
+            print(f"[painel] agenda por janelas ignorada: {e}", flush=True)
+    return render_template("painel_medico.html", dora_janelas=dora_janelas, dora_pendencias=dora_pendencias, dora_consultas=dora_consultas, dora_quadro=sorted(dora_consultas, key=lambda c: str(c.get('criado_em') or ''), reverse=True)[:3], dora_por_reserva=dora_por_reserva,
                             enderecos_consultorio=enderecos_consultorio, medico=medico, saldo=saldo, saldo_horas=saldo_horas,
                             transacoes=transacoes, precos=precos,
                             horas_minimas=horas_minimas, preco_minimo=preco_minimo,
@@ -475,6 +482,51 @@ def pagina_dora_horarios():
     if not medico.get("dora_contrato_aceito_em"):
         abort(404)
     return render_template("dora_horarios.html", medico=medico, reservas=ag.reservas_futuras_com_janelas(medico["id"]))
+
+
+def _so_dora(medico):
+    return bool(medico and medico.get("dora_contrato_aceito_em"))
+
+
+@medico_painel_bp.route("/api/dora-agenda/janelas-livres", methods=["GET"])
+@requer_login_medico
+def api_dora_janelas_livres():
+    """v140: horários (das reservas futuras do médico) ainda sem paciente -- lista do "Cadastrar o seu paciente"."""
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not _so_dora(medico):
+        return jsonify({"janelas": []})
+    return jsonify({"janelas": ag.janelas_livres_do_medico(medico["id"]), "duracao_min": ag.duracao_consulta_min(medico)})
+
+
+@medico_painel_bp.route("/api/dora-agenda/anexar", methods=["POST"])
+@requer_login_medico
+def api_dora_anexar():
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not _so_dora(medico):
+        return jsonify({"erro": "Disponível só para quem usa a Dora."}), 403
+    b = request.get_json(force=True, silent=True) or {}
+    try:
+        r = ag.anexar_paciente(medico["id"], b.get("reserva_id", ""), b.get("horario", ""), b.get("paciente_id", ""))
+    except ag.AgendaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+    return jsonify({"resultado": "Paciente colocado no horário.", **r})
+
+
+@medico_painel_bp.route("/api/dora-agenda/soltar", methods=["POST"])
+@requer_login_medico
+def api_dora_soltar():
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not _so_dora(medico):
+        return jsonify({"erro": "Disponível só para quem usa a Dora."}), 403
+    b = request.get_json(force=True, silent=True) or {}
+    try:
+        r = ag.soltar_janela(medico["id"], b.get("reserva_id", ""), b.get("horario", ""))
+    except ag.AgendaErro as e:
+        return jsonify({"erro": e.msg}), e.status
+    return jsonify({"resultado": "Horário liberado.", **r})
 
 
 @medico_painel_bp.route("/api/dora-horarios/<reserva_id>", methods=["GET", "POST"])

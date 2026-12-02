@@ -269,6 +269,33 @@
     .ag-card .ag-data { grid-column: 1; grid-row: 1; } .ag-card .ag-info { grid-column: 2; grid-row: 1; } .ag-card .menu-mais { grid-column: 3; grid-row: 1; }
     .ag-card .ag-acoes { grid-column: 2 / 4; grid-row: 2; border-left: 0; padding: 0 0 0 12px; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
   }
+  /* v140: agenda por janela de consulta (só quem usa a Dora): linha azul = com paciente, verde = horário livre */
+  .ag-card.com-janelas { display: flex; flex-wrap: wrap; align-items: stretch; background: #F4F8F9; border-color: var(--card-line); padding: 10px; gap: 10px 0; }
+  .ag-card.com-janelas .ag-data { flex: 0 0 74px; align-self: center; }
+  .ag-card.com-janelas .ag-info-j { flex: 0 0 130px; align-self: center; border-left: 1px solid rgba(14,42,58,.14); padding: 4px 12px; }
+  .ag-card.com-janelas .ag-hora { white-space: normal; font-size: clamp(16px, 4.2vw, 20px); }
+  .ag-janelas { flex: 1 1 360px; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .ag-jan { display: grid; grid-template-columns: 128px 1fr auto 26px; align-items: center; gap: 8px; padding: 9px 8px 9px 12px; border-radius: 12px; }
+  .ag-jan.cheia { background: #DDEBFA; } .ag-jan.livre { background: #E3F5DE; }
+  .ag-jan .jh { display: inline-flex; align-items: center; gap: 6px; font-weight: 700; color: #12354C; font-size: 14.5px; white-space: nowrap; }
+  .ag-jan .jh .ic { font-size: 18px; }
+  .ag-jan .jc { display: flex; flex-direction: column; min-width: 0; }
+  .ag-jan .jn { font-weight: 800; color: #12354C; font-size: 15.5px; overflow: hidden; text-overflow: ellipsis; }
+  .ag-jan .jn.livre { color: #1C7A33; } .ag-jan .js { font-size: 13px; color: #4A6270; }
+  .ag-jan .jb { display: flex; align-items: center; gap: 8px; justify-content: flex-end; flex-wrap: wrap; }
+  .jbtn { height: 38px; min-width: 132px; padding: 0 12px; border-radius: 12px; border: 1.5px solid #12354C; background: #fff; color: #12354C; font-family: var(--display); font-weight: 700; font-size: 14px; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+  .jbtn:hover { background: #D8F1EF; } .jbtn .ic { font-size: 18px; }
+  .jpill { font-size: 13px; padding: 4px 10px 4px 6px; }
+  .btn-opc { display: block; width: 100%; background: none; border: 0; text-align: left; color: #12354C; font-family: var(--display); font-weight: 700; font-size: 14.5px; padding: 10px 12px; cursor: pointer; border-radius: 8px; text-decoration: none; box-sizing: border-box; }
+  .btn-opc:hover { background: #D8F1EF; } .menu-sep { height: 1px; background: var(--card-line); margin: 4px 6px; }
+  @media (max-width: 620px) {
+    .ag-card.com-janelas { padding: 10px 8px; }
+    .ag-card.com-janelas .ag-info-j { flex: 1 1 0; }
+    .ag-janelas { flex-basis: 100%; }
+    .ag-jan { grid-template-columns: 1fr 26px; row-gap: 6px; }
+    .ag-jan .jh { grid-column: 1; } .ag-jan .menu-mais { grid-column: 2; grid-row: 1; }
+    .ag-jan .jc { grid-column: 1 / -1; } .ag-jan .jb { grid-column: 1 / -1; justify-content: flex-start; }
+  }
   .ag-vazio { color: var(--ink-faint); padding: 14px 4px; text-align: center; }
 
   /* ---- Visão geral da conta ---- */
@@ -468,8 +495,53 @@ if ("serviceWorker" in navigator) {
       {% for r in reservas %}
       {% set hora_inicio_real = (r.hora_inicio[:5] if r.tipo_reserva == 'hora' else {'manha': '08:00', 'tarde': '13:00', 'noite': '17:30'}.get(r.periodo, '08:00')) %}
       {% set cancelada = (r.status == 'cancelada') %}
-      <article class="ag-card {{ 'cancelada' if cancelada else 'confirmada' }}" data-reserva-id="{{ r.id }}" data-data-iso="{{ r.data }}" data-hora-inicio="{{ hora_inicio_real }}">
+      <article class="ag-card {{ 'cancelada' if cancelada else 'confirmada' }}{{ ' com-janelas' if (dora_janelas is not none and not cancelada and dora_janelas.get(r.id|string)) else '' }}" data-reserva-id="{{ r.id }}" data-data-iso="{{ r.data }}" data-hora-inicio="{{ hora_inicio_real }}">
         <div class="ag-data"><span class="ag-dia">{{ r.data[8:10] }}</span><span class="ag-mes">{{ meses[r.data[5:7]|int - 1] }}</span><span class="ag-ano">{{ r.data[0:4] }}</span></div>
+        {% set jan = (dora_janelas.get(r.id|string) if (dora_janelas is not none and not cancelada) else none) %}
+        {% if jan %}
+        <div class="ag-info ag-info-j">
+          <div class="ag-hora">{{ (r.hora_inicio or '')[:5] if r.tipo_reserva == 'hora' else '' }}{% if r.tipo_reserva == 'hora' %} – {{ (r.hora_fim or '')[:5] }}{% else %}{{ {'manha': 'Manhã', 'tarde': 'Tarde', 'noite': 'Noite'}.get(r.periodo, '') }}{% endif %}</div>
+          <div class="ag-cons">{% if r.consultorios %}SL {{ r.consultorios.nome }}{% else %}—{% endif %}</div>
+          {% if r.criado_por_admin %}<div class="ag-aviso">Agendado pela administração Lifemax</div>{% endif %}
+        </div>
+        <div class="ag-janelas">
+          {% for j in jan %}
+          <div class="ag-jan {{ 'livre' if j.estado == 'livre' else 'cheia' }}" data-horario="{{ j.horario }}">
+            <span class="jh"><svg class="ic"><use href="#i-clock"/></svg> {{ j.horario }} – {{ j.fim }}</span>
+            <div class="jc">
+              {% if j.estado == 'livre' %}<span class="jn livre">Horário livre</span><span class="js">Sem paciente agendado</span>
+              {% elif j.estado == 'dora' %}<span class="jn">{{ j.nome }}</span><span class="js">Agendada pela Dora{% if j.telefone %} · {{ j.telefone }}{% endif %}</span>
+              {% elif j.estado == 'paciente' %}<span class="jn">{{ j.nome }}</span><span class="js">Consulta{% if j.telefone %} · {{ j.telefone }}{% endif %}</span>
+              {% else %}<span class="jn">Paciente agendado</span><span class="js">Sem nome informado</span>{% endif %}
+            </div>
+            <div class="jb">
+              {% if j.estado != 'livre' %}<span class="pill ok jpill"><svg class="ic"><use href="#i-check"/></svg> Confirmada</span>{% endif %}
+              {% if j.estado == 'livre' %}<button type="button" class="jbtn" onclick="abrirAnexar('{{ r.id }}','{{ j.horario }}','{{ j.horario }} – {{ j.fim }}')"><svg class="ic"><use href="#i-cal"/></svg> Agendar</button>
+              {% elif j.estado == 'paciente' %}<button type="button" class="jbtn" onclick="abrirEmailPaciente('{{ r.id }}','{{ j.paciente_id }}','{{ j.horario }}')"><svg class="ic"><use href="#i-mail"/></svg> Enviar e-mail</button>
+              {% elif j.estado == 'ocupado' %}<button type="button" class="jbtn" onclick="abrirAnexar('{{ r.id }}','{{ j.horario }}','{{ j.horario }} – {{ j.fim }}')">Anexar paciente</button>{% endif %}
+            </div>
+            <div class="menu-mais">
+              <button type="button" class="btn-mais" aria-label="Mais opções" onclick="alternarMenuMais(this)">&#8942;</button>
+              <div class="menu-mais-lista">
+                {% if j.estado == 'livre' %}
+                <button type="button" class="btn-opc" onclick="abrirAnexar('{{ r.id }}','{{ j.horario }}','{{ j.horario }} – {{ j.fim }}')">👤 Anexar paciente</button>
+                <button type="button" class="btn-opc" onclick="abrirModalPaciente(null,{reserva_id:'{{ r.id }}',horario:'{{ j.horario }}'})">➕ Cadastrar paciente neste horário</button>
+                {% elif j.estado == 'dora' %}
+                <a class="btn-opc" href="{{ url_for('medico_painel.pagina_consultas_dora') }}">📅 Alterar na Consultas da Dora</a>
+                {% else %}
+                <button type="button" class="btn-opc" onclick="abrirAnexar('{{ r.id }}','{{ j.horario }}','{{ j.horario }} – {{ j.fim }}')">👤 {{ 'Trocar paciente' if j.estado == 'paciente' else 'Anexar paciente' }}</button>
+                <button type="button" class="btn-opc" onclick="soltarJanela('{{ r.id }}','{{ j.horario }}')">🔓 Liberar este horário</button>
+                {% endif %}
+                <div class="menu-sep"></div>
+                <button type="button" class="btn-confirmada" onclick="this.nextElementSibling.classList.toggle('aberto')">Reserva confirmada</button>
+                <div class="det-reserva"><strong>SL {{ r.consultorios.nome if r.consultorios else '—' }}</strong><br>{{ enderecos_consultorio.get(r.consultorio_id) or endereco_lifemax }}</div>
+                <button type="button" class="btn-cancelar" onclick="cancelarReserva(this)">Cancelar a hora inteira</button>
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+        {% else %}
         <div class="ag-info">
           <div class="ag-hora">{% if r.tipo_reserva == 'hora' %}{{ (r.hora_inicio or '')[:5] }} – {{ (r.hora_fim or '')[:5] }}{% else %}{{ {'manha': 'Manhã (08:00–12:00)', 'tarde': 'Tarde (13:00–17:00)', 'noite': 'Noite (17:30–20:30)'}.get(r.periodo, r.periodo) }}{% endif %}</div>
           <div class="ag-cons">{% if r.consultorios %}SL {{ r.consultorios.nome }}{% else %}—{% endif %}</div>
@@ -494,6 +566,7 @@ if ("serviceWorker" in navigator) {
             <button type="button" class="btn-cancelar" onclick="cancelarReserva(this)">Cancelar reserva</button>
           </div>
         </div>
+        {% endif %}
         {% endif %}
       </article>
       {% endfor %}
@@ -828,6 +901,12 @@ async function enviarEmailConfirmacao() {
       <label><span class="muted-cell">Nome do paciente *</span><input type="text" name="nome_completo" required></label>
       <label><span class="muted-cell">Telefone</span><input type="text" name="telefone" inputmode="tel"></label>
       <label><span class="muted-cell">E-mail</span><input type="email" name="email"></label>
+      {% if dora_janelas is not none %}
+      <div id="cad-horarios" style="display:none">
+        <span class="muted-cell">Em qual horário colocar este paciente? (opcional — toque para marcar com ✕)</span>
+        <div id="cad-horarios-lista" class="cad-hlista"></div>
+      </div>
+      {% endif %}
       <div style="display:flex; gap:10px; margin-top:6px;">
         <button type="button" class="btn-gerar" style="width:auto; padding:11px 24px;" onclick="salvarPaciente()">Salvar</button>
         <button type="button" class="btn-fechar" onclick="fecharModalPaciente()">Cancelar</button>
@@ -836,8 +915,33 @@ async function enviarEmailConfirmacao() {
   </div>
 </div>
 
+{% if dora_janelas is not none %}
+<div class="modal-overlay" id="modal-anexar">
+  <div class="modal" style="max-width:460px; max-height:88vh; overflow-y:auto; text-align:left;">
+    <h3 style="margin-bottom:4px;">Anexar paciente</h3>
+    <p id="anx-rotulo" style="color:var(--ink-muted); font-size:13px; margin-bottom:12px;"></p>
+    <div id="anx-erro" class="flash erro" style="display:none;"></div>
+    <div class="anx-busca"><label><span class="muted-cell">Buscar por nome</span><input type="text" id="anx-nome" oninput="filtrarAnexar()" autocomplete="off"></label>
+      <label><span class="muted-cell">Buscar por tel</span><input type="text" id="anx-tel" inputmode="tel" oninput="filtrarAnexar()" autocomplete="off"></label></div>
+    <div id="anx-lista" class="anx-lista"></div>
+    <button type="button" class="btn-fechar" style="margin-top:10px;width:100%" onclick="fecharAnexar()">Fechar</button>
+  </div>
+</div>
+<style>
+  .cad-hlista { max-height: 190px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; margin-top: 6px; }
+  .cad-h { display: flex; align-items: center; gap: 10px; width: 100%; background: #fff; border: 0; border-bottom: 1px solid var(--card-line); padding: 10px 12px; text-align: left; font-family: var(--display); font-weight: 600; font-size: 14px; color: #12354C; cursor: pointer; }
+  .cad-h:last-child { border-bottom: 0; } .cad-h .bx { width: 24px; height: 24px; border: 2px solid #0EA5A0; border-radius: 6px; display: inline-flex; align-items: center; justify-content: center; color: #0EA5A0; font-weight: 800; flex: 0 0 24px; }
+  .cad-h.on { background: #D8F1EF; } .cad-h.on .bx { background: #0EA5A0; color: #fff; }
+  .anx-busca input { text-align: left; }
+  .anx-busca { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 10px; }
+  .anx-lista { max-height: 300px; overflow-y: auto; border: 1px solid var(--card-line); border-radius: 12px; }
+  .anx-item { display: block; width: 100%; text-align: left; background: #fff; border: 0; border-bottom: 1px solid var(--card-line); padding: 11px 12px; cursor: pointer; font-family: var(--display); }
+  .anx-item:last-child { border-bottom: 0; } .anx-item:hover { background: #D8F1EF; } .anx-item b { display: block; color: #12354C; font-size: 15px; } .anx-item span { font-size: 13px; color: #5A7380; }
+</style>
+{% endif %}
+
 <script>
-function abrirModalPaciente(pacienteId) {
+function abrirModalPaciente(pacienteId, preset) {
   const form = document.getElementById('form-paciente');
   form.reset();
   form.dataset.pacienteId = pacienteId || '';
@@ -845,6 +949,76 @@ function abrirModalPaciente(pacienteId) {
   document.querySelector('#modal-overlay-paciente .modal h3').textContent =
     pacienteId ? 'Editar dados do paciente' : 'Cadastre o seu paciente';
   document.getElementById('modal-overlay-paciente').classList.add('aberto');
+  _carregarHorariosCadastro(pacienteId, preset);
+}
+// v140 (só quem usa a Dora): lista de horários em aberto no cadastro; marca com ✕ onde o paciente entra
+let _horarioEscolhido = null;
+async function _carregarHorariosCadastro(pacienteId, preset) {
+  const box = document.getElementById('cad-horarios');
+  if (!box) return;
+  _horarioEscolhido = preset ? { reserva_id: preset.reserva_id, horario: preset.horario } : null;
+  if (pacienteId) { box.style.display = 'none'; return; }
+  try {
+    const r = await fetch('/api/dora-agenda/janelas-livres'); const j = await r.json();
+    const lista = document.getElementById('cad-horarios-lista');
+    if (!j.janelas || !j.janelas.length) { box.style.display = 'none'; return; }
+    lista.innerHTML = j.janelas.map(x => {
+      const on = _horarioEscolhido && _horarioEscolhido.reserva_id === x.reserva_id && _horarioEscolhido.horario === x.horario;
+      return `<button type="button" class="cad-h ${on ? 'on' : ''}" data-r="${x.reserva_id}" data-h="${x.horario}" onclick="escolherHorarioCadastro(this)"><span class="bx">${on ? '✕' : ''}</span>${x.data.slice(8,10)}/${x.data.slice(5,7)} · ${x.horario} às ${x.fim}${x.sala ? ' · SL ' + x.sala : ''}</button>`;
+    }).join('');
+    box.style.display = 'block';
+  } catch (e) { box.style.display = 'none'; }
+}
+function escolherHorarioCadastro(btn) {
+  const ja = btn.classList.contains('on');
+  document.querySelectorAll('#cad-horarios-lista .cad-h').forEach(b => { b.classList.remove('on'); b.querySelector('.bx').textContent = ''; });
+  if (ja) { _horarioEscolhido = null; return; }
+  btn.classList.add('on'); btn.querySelector('.bx').textContent = '✕';
+  _horarioEscolhido = { reserva_id: btn.dataset.r, horario: btn.dataset.h };
+}
+// "Anexar paciente" (⋮ de cada horário) -- busca por nome e por telefone na lista de pacientes do médico
+let _anx = { reserva_id: null, horario: null };
+function abrirAnexar(reservaId, horario, rotulo) {
+  _anx = { reserva_id: reservaId, horario: horario };
+  document.getElementById('anx-rotulo').textContent = 'Horário: ' + rotulo;
+  document.getElementById('anx-nome').value = ''; document.getElementById('anx-tel').value = '';
+  document.getElementById('anx-erro').style.display = 'none';
+  document.querySelectorAll('.menu-mais.aberto').forEach(m => m.classList.remove('aberto'));
+  filtrarAnexar();
+  document.getElementById('modal-anexar').classList.add('aberto');
+}
+function fecharAnexar() { document.getElementById('modal-anexar').classList.remove('aberto'); }
+function filtrarAnexar() {
+  const semAcento = t => (t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const n = semAcento(document.getElementById('anx-nome').value.trim());
+  const t = document.getElementById('anx-tel').value.replace(/\D/g, '');
+  const achados = PACIENTES_EMAIL.filter(p => (!n || semAcento(p.nome).includes(n)) && (!t || (p.telefone || '').replace(/\D/g, '').includes(t)));
+  const el = document.getElementById('anx-lista');
+  if (!PACIENTES_EMAIL.length) { el.innerHTML = '<p class="muted-cell" style="padding:12px;">Você ainda não tem pacientes cadastrados. Use "Cadastrar o seu paciente".</p>'; return; }
+  if (!achados.length) { el.innerHTML = '<p class="muted-cell" style="padding:12px;">Nenhum paciente encontrado.</p>'; return; }
+  el.innerHTML = achados.map(p => `<button type="button" class="anx-item" onclick="escolherAnexar('${p.id}')"><b>${p.nome.replace(/</g, '&lt;')}</b><span>${p.telefone || 'sem telefone'}${p.email ? ' · ' + p.email : ''}</span></button>`).join('');
+}
+async function _postJson(url, corpo) {
+  const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+  let j = {}; try { j = await r.json(); } catch (e) {}
+  return { ok: r.ok, j };
+}
+async function escolherAnexar(pacienteId) {
+  const { ok, j } = await _postJson('/api/dora-agenda/anexar', { reserva_id: _anx.reserva_id, horario: _anx.horario, paciente_id: pacienteId });
+  if (!ok) { const e = document.getElementById('anx-erro'); e.textContent = j.erro || 'Não foi possível anexar.'; e.style.display = 'block'; return; }
+  location.reload();
+}
+async function soltarJanela(reservaId, horario) {
+  if (!confirm('Liberar este horário? A Dora poderá oferecê-lo a outros pacientes.')) return;
+  const { ok, j } = await _postJson('/api/dora-agenda/soltar', { reserva_id: reservaId, horario: horario });
+  if (!ok) { alert(j.erro || 'Não foi possível liberar.'); return; }
+  location.reload();
+}
+function abrirEmailPaciente(reservaId, pacienteId, horario) {
+  abrirModalEmail(reservaId);
+  _el('email-horario').value = horario || '';
+  const p = PACIENTES_EMAIL.find(x => x.id === pacienteId);
+  if (p) escolherPacienteEmail(p);
 }
 function fecharModalPaciente() {
   document.getElementById('modal-overlay-paciente').classList.remove('aberto');
@@ -874,6 +1048,10 @@ async function salvarPaciente() {
       erroEl.textContent = resultado.erro || 'Não foi possível salvar.';
       erroEl.style.display = 'block';
       return;
+    }
+    if (!pacienteId && typeof _horarioEscolhido !== 'undefined' && _horarioEscolhido && resultado.paciente) {
+      const a = await _postJson('/api/dora-agenda/anexar', { reserva_id: _horarioEscolhido.reserva_id, horario: _horarioEscolhido.horario, paciente_id: resultado.paciente.id });
+      if (!a.ok) { alert('Paciente cadastrado, mas não consegui colocá-lo no horário: ' + (a.j.erro || 'erro')); }
     }
     location.reload();
   } catch (e) {

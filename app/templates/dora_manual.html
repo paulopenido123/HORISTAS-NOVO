@@ -27,25 +27,28 @@ a.v{color:var(--navy);font-weight:800;text-decoration:none}
 <li>Os seus dados em <strong>Meus dados</strong> devem estar completos e atualizados (especialidade, valor da consulta, convênios e formas de pagamento). Se faltar algo, o botão “Meus dados” pisca e os campos ficam em vermelho, mas isso <strong>não impede</strong> a Dora de agendar.</li></ul>
 <p>Se alguma condição não for atendida, a Dora pode deixar de agendar. Ela só confirma ao paciente uma consulta que de fato entrou na sua agenda.</p></div>
 
-<div class="c"><h3><span class="num">2</span>Tempo da consulta</h3>
+<div class="c"><h3><span class="num">2</span>Quem pede a sua especialidade também vê você</h3>
+<p>Quando um paciente pede uma <strong>especialidade</strong> (sem dizer o nome do médico), a Dora também indica você, junto com os demais, <strong>se houver pelo menos um horário em aberto</strong> na sua agenda. Se todos os seus horários já têm paciente, ela não indica.</p></div>
+
+<div class="c"><h3><span class="num">3</span>Tempo da consulta</h3>
 <p>Informe em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>, no campo <strong>“Tempo médio de consulta”</strong>, quanto dura a sua consulta (ex.: 30 minutos). Se você não informar, a Dora considera <strong>30 minutos</strong>: uma hora reservada vira <strong>2 horários</strong> de consulta.</p></div>
 
-<div class="c"><h3><span class="num">3</span>Informe quando já tiver paciente</h3>
+<div class="c"><h3><span class="num">4</span>Informe quando já tiver paciente</h3>
 <p>Toda vez que você reservar uma hora, o sistema pergunta: <strong>“Tem algum paciente agendado?”</strong>. Para cada horário, marque <em>Sim, tenho paciente</em> ou <em>Não, deixar em aberto</em>.</p>
 <p><strong>Horário que você deixa em aberto pode ser oferecido pela Dora.</strong> Por isso, preencha com cuidado: assim ela não deixa de agendar em horário vago, e também não marca em horário que já tem paciente.</p>
-<p>Você pode corrigir isso a qualquer momento na página <a href="{{ url_for('medico_painel.pagina_dora_horarios') }}">Horários com paciente</a>.</p></div>
+<p>Você pode corrigir isso a qualquer momento na página <a href="{{ url_for('medico_painel.pagina_dora_horarios') }}">Horários com paciente</a>, ou direto na <strong>Minha agenda</strong>: cada horário tem o botão <em>Agendar / Anexar paciente</em> (⋮) para colocar um paciente seu cadastrado nele.</p></div>
 
-<div class="c"><h3><span class="num">4</span>A agenda é sua responsabilidade</h3>
+<div class="c"><h3><span class="num">5</span>A agenda é sua responsabilidade</h3>
 <ul><li>Todas as consultas marcadas pela Dora ficam registradas na <strong>sua agenda</strong> (Consultas da Dora, no seu painel). Você também recebe um e-mail a cada marcação.</li>
 <li>Conferir, atualizar e acompanhar a agenda é <strong>responsabilidade exclusiva sua</strong>.</li>
 <li>Se precisar alterar ou cancelar uma consulta já marcada, <strong>você</strong> entra em contato com o paciente e providencia o reagendamento.</li>
 <li>A Lifemax não é obrigada a avisar pacientes sobre mudanças que você fizer, nem a monitorar a sua agenda.</li>
 <li>As secretárias presenciais da Lifemax <strong>não têm acesso</strong> à sua agenda nem aos agendamentos feitos pela Dora.</li></ul></div>
 
-<div class="c"><h3><span class="num">5</span>Pacientes que faltam</h3>
+<div class="c"><h3><span class="num">6</span>Pacientes que faltam</h3>
 <p>Agendar pela Dora não garante que o paciente vai comparecer. A Lifemax <strong>não se responsabiliza</strong> por faltas, desistências ou ausências, nem por compensação financeira nesses casos.</p></div>
 
-<div class="c dest"><h3><span class="num">6</span>Cancelamentos de horas</h3>
+<div class="c dest"><h3><span class="num">7</span>Cancelamentos de horas</h3>
 <ul><li>Quem usa a Dora pode cancelar, <strong>no máximo, {{ limite }} reservas por mês</strong>.</li>
 <li>A partir do <strong>{{ limite + 1 }}º cancelamento no mesmo mês</strong>, a hora cancelada é <strong>perdida, sem reembolso</strong> nem crédito de horas.</li>
 <li>Continua valendo a regra geral: cancelar com <strong>menos de 12 horas</strong> de antecedência também <strong>não dá reembolso</strong>.</li></ul>

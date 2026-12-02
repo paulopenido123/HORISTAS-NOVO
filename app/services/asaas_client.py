@@ -216,3 +216,16 @@ def cancelar_assinatura(subscription_id: str) -> None:
     if resp.status_code == 404:
         return  # já não existe
     _levantar_erro_detalhado(resp)
+
+
+def criar_cobranca_link(customer_id: str, valor: float, descricao: str, dias_validade: int = 7, referencia: str = "") -> dict:
+    """v141: cobrança AVULSA gerada pelo admin. billingType UNDEFINED = quem recebe o link escolhe na página segura
+    do Asaas se paga por Pix ou cartão (o sistema nunca vê o cartão). O link para mandar ao cliente é o 'invoiceUrl'."""
+    from datetime import date, timedelta
+    payload = {"customer": customer_id, "billingType": "UNDEFINED", "value": valor,
+               "dueDate": (date.today() + timedelta(days=dias_validade)).isoformat(), "description": descricao}
+    if referencia:
+        payload["externalReference"] = referencia
+    resp = requests.post(f"{_base_url()}/payments", headers=_headers(), json=payload, timeout=20)
+    _levantar_erro_detalhado(resp)
+    return resp.json()

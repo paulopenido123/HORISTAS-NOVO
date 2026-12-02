@@ -1,0 +1,148 @@
+<!doctype html><html lang="pt-BR"><head><link rel="icon" href="/static/favicon.ico" sizes="any"><link rel="icon" type="image/png" sizes="32x32" href="/static/icons/favicon-32.png"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="csrf-token" content="{{ csrf_token() }}"><title>Faturamento — Lifemax Admin</title><style>
+body{margin:0;background:#F5F8FA;font-family:Inter,Arial;color:#102A43}.wrap{max-width:900px;margin:auto;padding:20px 16px}
+.card{background:#fff;border:1px solid #e3ebef;border-radius:18px;padding:20px;margin-bottom:16px;box-shadow:0 4px 16px rgba(11,58,87,.08)}
+h2{margin:0 0 6px;font-family:Manrope,Arial;color:#0B3A57}.muted{color:#62788A;font-size:13px;line-height:1.5}
+label{display:block;font-size:12px;font-weight:700;color:#6B8493;text-transform:uppercase;margin:12px 0 5px}
+input{box-sizing:border-box;padding:12px;border:1px solid #d8e3e7;border-radius:10px;font-size:15px;width:100%;background:#fff}input:focus{outline:2px solid #0EA5A0;border-color:#0EA5A0}
+button,.bt{padding:12px 20px;border:0;border-radius:10px;background:#0EA5A0;color:#fff;font-weight:700;font-size:14px;cursor:pointer;font-family:inherit}button:hover{background:#0C8B87}
+button.sec{background:#fff;color:#0B3A57;border:1.5px solid #CFE3E1}button:disabled{opacity:.55;cursor:default}
+.lista{border:1px solid #d8e3e7;border-radius:10px;max-height:210px;overflow:auto;margin-top:4px;display:none}
+.lista div{padding:10px 12px;cursor:pointer;border-bottom:1px solid #eef3f5;font-size:14px}.lista div:hover{background:#D8F1EF}.lista small{color:#62788A}
+.sel{background:#D8F1EF;border-radius:10px;padding:10px 12px;font-size:14px;margin-top:6px;display:none}
+.linha{display:grid;grid-template-columns:1fr 1fr;gap:12px}@media(max-width:560px){.linha{grid-template-columns:1fr}}
+.res{background:#E3F7EE;border:1px solid #B7E4CC;border-radius:14px;padding:14px;margin-top:16px;display:none}
+.res input{background:#fff;font-size:13px}.acoes{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.erro{background:#FBEAE6;color:#B33;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;margin-top:12px;display:none}
+.ok{background:#E3F7EE;color:#0B7B45;border-radius:10px;padding:10px 14px;font-size:14px;font-weight:600;margin-top:10px;display:none}
+.aviso{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 14px;font-size:13px;line-height:1.5;margin:12px 0}
+table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:10px 8px;border-bottom:1px solid #e3ebef;font-size:13.5px}th{font-size:11.5px;color:#6B8493;text-transform:uppercase}
+.tag{display:inline-block;padding:3px 10px;border-radius:99px;font-size:12px;font-weight:800}.tag.pago{background:#D6F0E1;color:#1D7F4B}.tag.pendente{background:#FFF1D6;color:#8a6100}.tag.cancelado,.tag.expirado{background:#FAD6D2;color:#C62A1B}
+.modal{position:fixed;inset:0;background:rgba(11,58,87,.55);display:none;align-items:center;justify-content:center;padding:16px;z-index:50}.modal.on{display:flex}
+.modal .box{background:#fff;border-radius:18px;padding:20px;max-width:460px;width:100%}
+@media(max-width:640px){table,thead,tbody,tr,td{display:block}thead{display:none}tr{border:1px solid #e3ebef;border-radius:12px;margin-bottom:10px;padding:6px}td{border:0;padding:5px 8px}}
+</style><link rel="stylesheet" href="/static/css/base-mobile.css"><link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Manrope:wght@600;700;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet"><link rel="stylesheet" href="/static/css/admin-padrao.css"><link rel="stylesheet" href="/static/css/botoes-lifemax.css"></head><body>
+{% with titulo='Faturamento', subtitulo='Gere cobranças com valor e horas à sua escolha', ativo='faturamento' %}{% include '_admin_topo.html' %}{% endwith %}
+<div class="wrap">
+  {% if not asaas_ok %}<div class="aviso"><strong>Atenção:</strong> o Asaas ainda não está configurado (falta a chave ASAAS_API_KEY no Render). A tela abre, mas não será possível gerar o link.</div>{% endif %}
+  <div class="card">
+    <h2>Cobranças avulsas</h2>
+    <p class="muted">Gere um link do Asaas para um cliente já cadastrado, com um valor diferente da tabela. O cliente escolhe pagar por <strong>Pix</strong> ou <strong>cartão</strong>. Quando pagar, as horas entram sozinhas no saldo dele e o valor aparece em Relatórios &gt; Receitas.</p>
+    <button type="button" id="b-abrir" style="margin-top:10px">Gerar cobrança</button>
+
+    <div id="form" style="display:none;margin-top:14px;border-top:1px solid #e3ebef;padding-top:6px">
+      <label>Buscar cliente</label>
+      <input id="busca" placeholder="Digite o nome, e-mail ou telefone do cliente" autocomplete="off">
+      <div class="lista" id="lista"></div>
+      <div class="sel" id="sel"></div>
+      <div class="linha">
+        <div><label>Valor (R$)</label><input id="valor" inputmode="decimal" placeholder="Ex.: 1.500,00"></div>
+        <div><label>Horas</label><input id="horas" inputmode="numeric" placeholder="Ex.: 24"></div>
+      </div>
+      <p class="muted" id="dica" style="margin:8px 0 0"></p>
+      <div class="acoes"><button type="button" id="b-gerar">Gerar cobrança</button><button type="button" class="sec" id="b-cancelar">Fechar</button></div>
+      <div class="erro" id="erro"></div>
+
+      <div class="res" id="res">
+        <strong id="res-t">Link gerado</strong>
+        <label style="margin-top:8px">Link de cobrança</label>
+        <input id="link" readonly onclick="this.select()">
+        <div class="acoes"><button type="button" id="b-copiar">Copiar link</button><button type="button" class="sec" id="b-email">Enviar por e-mail</button></div>
+        <div class="ok" id="ok"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h2>Cobranças geradas</h2>
+    {% if cobrancas %}
+    <table><thead><tr><th>Data</th><th>Cliente</th><th>Horas</th><th>Valor</th><th>Situação</th><th></th></tr></thead><tbody>
+    {% for c in cobrancas %}
+      <tr><td>{{ c.criado_em }}</td><td><strong>{{ c.nome }}</strong>{% if c.por %}<div class="muted">por {{ c.por }}</div>{% endif %}</td><td>{{ c.horas }}h</td><td>R$ {{ c.valor }}</td>
+        <td><span class="tag {{ c.status }}">{{ {'pendente':'Aguardando pagamento','pago':'Pago','cancelado':'Cancelada','expirado':'Expirada'}.get(c.status, c.status) }}</span></td>
+        <td>{% if c.link and c.status == 'pendente' %}<button type="button" class="sec" onclick="copiarTexto({{ c.link|tojson }}, this)">Copiar link</button> <button type="button" class="sec" onclick="abrirEmail({{ c.id|tojson }})">E-mail</button>{% endif %}</td></tr>
+    {% endfor %}
+    </tbody></table>
+    {% else %}<p class="muted">Nenhuma cobrança avulsa gerada ainda. (Se você acabou de atualizar o sistema, rode antes o SQL <code>migration_cobranca_avulsa.sql</code> para esta lista aparecer.)</p>{% endif %}
+  </div>
+</div>
+
+<div class="modal" id="modal-email"><div class="box">
+  <h2>Enviar por e-mail</h2>
+  <p class="muted">Escolha o cliente que vai receber o link.</p>
+  <label>Buscar cliente</label>
+  <input id="busca-e" placeholder="Nome, e-mail ou telefone" autocomplete="off">
+  <div class="lista" id="lista-e" style="display:block;max-height:230px"></div>
+  <div class="sel" id="sel-e"></div>
+  <div class="erro" id="erro-e"></div><div class="ok" id="ok-e"></div>
+  <div class="acoes"><button type="button" id="b-enviar">Enviar</button><button type="button" class="sec" onclick="document.getElementById('modal-email').classList.remove('on')">Fechar</button></div>
+</div></div>
+
+<script>
+const CLIENTES = {{ clientes|tojson }};
+const PRECO_HORA = {{ preco_hora|tojson }};
+const $ = id => document.getElementById(id);
+const csrf = () => document.querySelector('meta[name=csrf-token]').content;
+const semAcento = t => (t||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
+let cliente = null, pagId = null, clienteEmail = null;
+
+function montarBusca(inp, lista, selBox, aoEscolher, sempreAberta){
+  function render(){
+    const q = semAcento(inp.value), qd = q.replace(/\D/g,'');
+    const achados = CLIENTES.filter(c => !q || semAcento(c.nome).includes(q) || semAcento(c.email).includes(q) || (qd && c.tel.replace(/\D/g,'').includes(qd))).slice(0,40);
+    lista.innerHTML = '';
+    achados.forEach(c => { const d = document.createElement('div'); d.innerHTML = '<strong></strong><br><small></small>';
+      d.querySelector('strong').textContent = c.nome; d.querySelector('small').textContent = [c.email, c.tel].filter(Boolean).join(' · ') || 'sem e-mail/telefone';
+      d.onclick = () => { aoEscolher(c); lista.style.display = sempreAberta ? 'block' : 'none'; inp.value = ''; if(sempreAberta) render(); };
+      lista.appendChild(d); });
+    if(!achados.length){ lista.innerHTML = '<div style="cursor:default">Nenhum cliente encontrado.</div>'; }
+    lista.style.display = 'block';
+  }
+  inp.addEventListener('input', render); inp.addEventListener('focus', render);
+}
+montarBusca($('busca'), $('lista'), $('sel'), c => { cliente = c; $('sel').style.display='block'; $('sel').innerHTML = '✔ Cliente: <strong></strong>'; $('sel').querySelector('strong').textContent = c.nome;
+  $('dica').textContent = c.doc ? '' : '⚠️ Este cliente ainda não tem CPF/CNPJ cadastrado — o Asaas exige para gerar a cobrança.'; }, false);
+
+$('b-abrir').onclick = () => { $('form').style.display = 'block'; $('busca').focus(); };
+$('b-cancelar').onclick = () => { $('form').style.display = 'none'; };
+$('horas').addEventListener('input', () => { const h = parseInt($('horas').value,10); if(h>0 && PRECO_HORA>0 && !$('valor').value) $('dica').textContent = 'Na tabela, '+h+'h avulsas custariam R$ '+(h*PRECO_HORA).toLocaleString('pt-BR',{minimumFractionDigits:2})+'.'; });
+
+function lerValor(t){ t = String(t||'').trim().replace(/[R$\s]/g,''); if(t.includes(',')) t = t.replace(/\./g,'').replace(',','.'); return parseFloat(t); }
+async function post(url, corpo){ const r = await fetch(url,{method:'POST',headers:{'Content-Type':'application/json','X-CSRFToken':csrf()},body:JSON.stringify(corpo)}); let j={}; try{ j = await r.json(); }catch(e){} return {ok:r.ok, j}; }
+
+$('b-gerar').onclick = async () => {
+  $('erro').style.display = 'none'; $('res').style.display = 'none';
+  const valor = lerValor($('valor').value), horas = parseInt($('horas').value,10);
+  if(!cliente){ return erro('Escolha o cliente na busca.'); }
+  if(!(valor>0)){ return erro('Informe o valor em R$.'); }
+  if(!(horas>0)){ return erro('Informe a quantidade de horas.'); }
+  $('b-gerar').disabled = true; $('b-gerar').textContent = 'Gerando…';
+  const {ok,j} = await post('/admin/api/faturamento/cobranca',{medico_id:cliente.id,valor:valor,horas:horas});
+  $('b-gerar').disabled = false; $('b-gerar').textContent = 'Gerar cobrança';
+  if(!ok){ return erro(j.erro || 'Não consegui gerar a cobrança.'); }
+  pagId = j.pagamento_id; clienteEmail = j.cliente; $('link').value = j.link; $('res').style.display = 'block';
+  $('res-t').textContent = 'Link gerado: R$ '+valor.toLocaleString('pt-BR',{minimumFractionDigits:2})+' · '+horas+'h · '+j.cliente.nome;
+  $('ok').style.display='none';
+};
+function erro(t){ $('erro').textContent = t; $('erro').style.display = 'block'; }
+
+async function copiarTexto(t, btn){ try{ await navigator.clipboard.writeText(t); }catch(e){ const i=document.createElement('input'); i.value=t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); }
+  if(btn){ const o=btn.textContent; btn.textContent='Copiado ✔'; setTimeout(()=>btn.textContent=o,1800); } }
+$('b-copiar').onclick = () => copiarTexto($('link').value, $('b-copiar'));
+
+let escolhidoEmail = null;
+montarBusca($('busca-e'), $('lista-e'), $('sel-e'), c => { escolhidoEmail = c; $('sel-e').style.display='block'; $('sel-e').textContent = '✔ Enviar para: '+c.nome+(c.email?' ('+c.email+')':' — sem e-mail cadastrado'); }, true);
+function abrirEmail(id){ if(id) pagId = id; escolhidoEmail = (id ? null : (CLIENTES.find(c=>c.id===(clienteEmail||{}).id) || null));
+  $('erro-e').style.display='none'; $('ok-e').style.display='none'; $('busca-e').value=''; $('modal-email').classList.add('on'); $('busca-e').dispatchEvent(new Event('input'));
+  const s=$('sel-e'); if(escolhidoEmail){ s.style.display='block'; s.textContent='✔ Enviar para: '+escolhidoEmail.nome+(escolhidoEmail.email?' ('+escolhidoEmail.email+')':' — sem e-mail cadastrado'); } else { s.style.display='none'; } }
+$('b-email').onclick = () => abrirEmail(null);
+$('b-enviar').onclick = async () => {
+  $('erro-e').style.display='none'; $('ok-e').style.display='none';
+  if(!escolhidoEmail){ $('erro-e').textContent='Escolha o cliente na lista.'; $('erro-e').style.display='block'; return; }
+  $('b-enviar').disabled = true;
+  const {ok,j} = await post('/admin/api/faturamento/email',{pagamento_id:pagId,medico_id:escolhidoEmail.id});
+  $('b-enviar').disabled = false;
+  if(!ok){ $('erro-e').textContent = j.erro || 'Não consegui enviar.'; $('erro-e').style.display='block'; return; }
+  $('ok-e').textContent = 'E-mail enviado para '+j.enviado_para+'.'; $('ok-e').style.display='block';
+};
+</script>
+</body></html>

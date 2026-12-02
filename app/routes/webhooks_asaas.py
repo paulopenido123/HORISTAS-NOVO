@@ -148,6 +148,8 @@ def receber_webhook():
         return jsonify({"erro": "falha ao processar"}), 500  # o Asaas tenta de novo
 
     if evento in ("PAYMENT_RECEIVED", "PAYMENT_CONFIRMED") and payment_id:
+        if pagamento_asaas.get("billingType"):
+            creditos_db.atualizar_forma_pagamento(payment_id, pagamento_asaas["billingType"])   # v141: link avulso (Pix ou cartão)
         confirmar_pagamento_e_creditar(payment_id)
 
     return jsonify({"status": "ok"}), 200

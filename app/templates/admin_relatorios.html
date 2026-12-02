@@ -40,6 +40,7 @@
   .tag-op.agendamento,.tag-nf.emitida,.tag-nf.enviada{background:#D6F0E1;color:#1D7F4B}
   .tag-op.cancelamento,.tag-nf.nao_emitida{background:#FAD6D2;color:#C62A1B}
   .tag-tipo{background:var(--mint);color:#0B6E6A}
+  .tag-tipo.cancelamento{background:#FAD6D2;color:#C62A1B}
   .vazio{color:#8AA0A9;font-size:14px;padding:20px 0;text-align:center}
   .wrap-tabela{overflow-x:auto}
   .flash{padding:12px 16px;border-radius:14px;margin-bottom:14px;font-size:14px;font-weight:700}
@@ -142,6 +143,11 @@
     <form class="filtro" method="get">
       <input type="hidden" name="tipo" value="horas_consultorio">
       <div><label>Mês</label><input type="month" name="mes" value="{{ mes_receitas }}" onchange="if(this.value)this.form.submit()"></div>
+      <div><label>Ordenar</label>
+        <select name="ordem_hc" onchange="this.form.submit()">
+          <option value="consultorio" {{ 'selected' if filtros.ordem_hc != 'crescente' else '' }}>Por consultórios</option>
+          <option value="crescente" {{ 'selected' if filtros.ordem_hc == 'crescente' else '' }}>Ordem crescente (menos → mais horas)</option>
+        </select></div>
     </form>
     <div class="resumo"><strong>{{ total_horas }}</strong> hora(s) agendadas em {{ linhas|length }} consultório(s) no mês escolhido (reservas não canceladas, pela data de uso)</div>
     <div class="wrap-tabela">
@@ -175,6 +181,10 @@
       <div>
         <label>Período da ocorrência (fim)</label>
         <input type="date" name="data_fim" value="{{ filtros.data_fim }}">
+      </div>
+      <div>
+        <label>Mês de ocorrência</label>
+        <input type="month" name="mes_ocorrencia" value="{{ filtros.mes_ocorrencia }}" title="Mostra só as operações dentro do mês escolhido (vale no lugar de início e fim)">
       </div>
 
       {% if tipo in ('agendamentos', 'transacoes') %}
@@ -248,6 +258,7 @@
         <select name="ordenar">
           <option value="desc" {{ 'selected' if filtros.ordenar == 'desc' else '' }}>Ocorrência (mais recente)</option>
           <option value="asc" {{ 'selected' if filtros.ordenar == 'asc' else '' }}>Ocorrência (mais antiga)</option>
+          {% if tipo == 'agendamentos' %}<option value="alfabetica" {{ 'selected' if filtros.ordenar == 'alfabetica' else '' }}>Ordem alfabética</option>{% endif %}
           {% if tipo == 'transacoes' %}
           <option value="consultorio" {{ 'selected' if filtros.ordenar == 'consultorio' else '' }}>Consultório</option>
           <option value="usuario" {{ 'selected' if filtros.ordenar == 'usuario' else '' }}>Usuário</option>
@@ -291,11 +302,11 @@
         <thead><tr><th>Ocorrência</th><th>Usuário</th><th>Médico (cliente)</th><th>Operação</th><th>Consultório</th><th>Qtd Horas</th></tr></thead>
         <tbody>
           {% for l in linhas %}
-          <tr>
+          <tr class="{{ 't-no' if l.operacao == 'cancelamento' else '' }}">
             <td data-label="Ocorrência">{{ l.ocorrencia[8:10] }}/{{ {'01':'Jan','02':'Fev','03':'Mar','04':'Abr','05':'Mai','06':'Jun','07':'Jul','08':'Ago','09':'Set','10':'Out','11':'Nov','12':'Dez'}.get(l.ocorrencia[5:7], l.ocorrencia[5:7]) }}/{{ l.ocorrencia[2:4] }} {{ l.ocorrencia[11:16] }}</td>
             <td data-label="Usuário">{{ l.operador }}</td>
             <td data-label="Médico (cliente)">{{ l.cliente }}</td>
-            <td data-label="Operação"><span class="tag-tipo">{{ l.tipo }}</span>{% if l.usuario_admin %} <span style="color:#62788A;font-size:12.5px">por <strong>{{ l.usuario_admin }}</strong></span>{% endif %}</td>
+            <td data-label="Operação"><span class="tag-tipo {{ l.operacao }}">{{ l.tipo }}</span>{% if l.usuario_admin %} <span style="color:#62788A;font-size:12.5px">por <strong>{{ l.usuario_admin }}</strong></span>{% endif %}</td>
             <td data-label="Consultório">{{ l.consultorio }}</td>
             <td data-label="Qtd Horas">{{ l.sinal }}{{ l.qtd_horas }}h</td>
           </tr>

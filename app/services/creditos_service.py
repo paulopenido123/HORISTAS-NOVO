@@ -504,6 +504,41 @@ def criar_registro_pagamento(medico_id: str, asaas_payment_id: str, asaas_custom
     return resp.data[0]
 
 
+def criar_registro_cobranca_avulsa(medico_id: str, asaas_payment_id: str, asaas_customer_id: str, valor: float,
+                                    invoice_url: str, horas: int, criado_por: str = "") -> dict:
+    """v141: cobrança avulsa do admin (link Asaas, Pix ou cartão à escolha do cliente). Ao pagar, o webhook credita
+    EXATAMENTE `horas` (valor_salas = horas x hora avulsa) e o valor pago entra nas Receitas como os demais."""
+    base = {
+        "medico_id": medico_id, "asaas_payment_id": asaas_payment_id, "asaas_customer_id": asaas_customer_id,
+        "valor": valor, "valor_salas": round(int(horas) * preco_hora_avulsa(), 2), "status": "pendente",
+        "forma_pagamento": "pix", "invoice_url": invoice_url, "horas_pacote": int(horas),
+    }
+    try:
+        return get_client().table("pagamentos_pix").insert({**base, "origem": "cobranca_avulsa", "criado_por": criado_por or None}).execute().data[0]
+    except Exception as e:   # SQL migration_cobranca_avulsa ainda não rodado: grava sem as colunas novas
+        print(f"[cobranca_avulsa] gravando sem origem/criado_por ({type(e).__name__}): {e}", flush=True)
+        return get_client().table("pagamentos_pix").insert(base).execute().data[0]
+
+
+def listar_cobrancas_avulsas(limite: int = 30) -> list[dict]:
+    """Últimas cobranças avulsas geradas pelo admin (vazio se o SQL novo ainda não foi rodado)."""
+    try:
+        return (get_client().table("pagamentos_pix").select("*, medicos(nome, email)").eq("origem", "cobranca_avulsa")
+                .order("criado_em", desc=True).limit(limite).execute().data or [])
+    except Exception:
+        return []
+
+
+def atualizar_forma_pagamento(asaas_payment_id: str, billing_type: str) -> None:
+    """Webhook: o link avulso deixa o cliente escolher; grava a forma realmente usada (Pix ou cartão)."""
+    forma = {"PIX": "pix", "CREDIT_CARD": "cartao"}.get(str(billing_type or "").upper())
+    if forma:
+        try:
+            get_client().table("pagamentos_pix").update({"forma_pagamento": forma}).eq("asaas_payment_id", asaas_payment_id).execute()
+        except Exception as e:
+            print(f"[webhook_asaas] forma de pagamento não atualizada: {e}", flush=True)
+
+
 def criar_registro_pagamento_cartao(medico_id: str, asaas_payment_id: str, asaas_customer_id: str,
                                      valor: float, invoice_url: str,
                                      valor_salas: float | None = None,

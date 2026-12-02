@@ -79,6 +79,23 @@ def _eventos_de_reservas() -> list[dict]:
     return eventos
 
 
+def _sem_acento(txt: str) -> str:
+    import unicodedata
+    return "".join(c for c in unicodedata.normalize("NFD", str(txt).lower()) if unicodedata.category(c) != "Mn")
+
+
+def periodo_do_mes(mes_ym: str) -> tuple[str, str] | None:
+    """v141: "mês de ocorrência" -> (primeiro dia, último dia) em AAAA-MM-DD; None se o mês for inválido."""
+    from datetime import date, timedelta
+    try:
+        a, m = (int(x) for x in str(mes_ym).split("-", 1))
+        ini = date(a, m, 1)
+    except (ValueError, TypeError):
+        return None
+    fim = date(a + (m == 12), m % 12 + 1, 1) - timedelta(days=1)
+    return ini.isoformat(), fim.isoformat()
+
+
 def listar_agendamentos(data_inicio: str | None = None, data_fim: str | None = None,
                          consultorio_id: str | None = None, medico_id: str | None = None,
                          cliente_busca: str = "", operacao: str | None = None,
@@ -103,7 +120,9 @@ def listar_agendamentos(data_inicio: str | None = None, data_fim: str | None = N
         return True
 
     filtrados = [e for e in eventos if _passa(e)]
-    filtrados.sort(key=lambda e: e["ocorrencia"] or "", reverse=(ordenar != "asc"))
+    filtrados.sort(key=lambda e: e["ocorrencia"] or "", reverse=(ordenar != "asc"))   # base: cronológica
+    if ordenar == "alfabetica":   # v141: ordem alfabética pelo nome do cliente (empate: do mais recente para o mais antigo)
+        filtrados.sort(key=lambda e: _sem_acento(e.get("cliente") or ""))
     return filtrados
 
 
@@ -303,11 +322,12 @@ def listar_faturamento(data_inicio: str | None = None, data_fim: str | None = No
     return linhas, total_valor
 
 
-def horas_por_consultorio(mes_ym: str) -> tuple[list[dict], int]:
+def horas_por_consultorio(mes_ym: str, ordem: str = "consultorio") -> tuple[list[dict], int]:
     """"Horas / consultório" (26/10/2026): para o mês `AAAA-MM`, quantas horas
     de reserva (feitas pelos médicos, não canceladas) caem em cada consultório
     -- pela DATA da reserva (o dia em que o consultório será usado), não pelo
     dia em que ela foi feita. Reserva por turno conta as horas do turno.
+    `ordem`: "consultorio" (como sempre) ou "crescente" (menor -> maior nº de horas).
     Devolve ([{id, nome, horas, reservas}], total_horas); todo consultório ativo
     aparece, mesmo com 0 horas."""
     from datetime import date, timedelta
@@ -340,6 +360,8 @@ def horas_por_consultorio(mes_ym: str) -> tuple[list[dict], int]:
     for cid, a in acum.items():   # consultório hoje inativo, mas com reservas no mês
         if cid not in conhecidos:
             linhas.append({"id": cid, "nome": "(consultório inativo)", **a})
+    if ordem == "crescente":   # v141: do consultório com MENOS horas agendadas para o com MAIS (empate: ordem alfabética)
+        linhas.sort(key=lambda l: (l["horas"], _sem_acento(l["nome"])))
     return linhas, sum(l["horas"] for l in linhas)
 
 
@@ -417,7 +439,8 @@ def listar_receitas(data_inicio: str, data_fim: str, medico_id: str | None = Non
         forma = {"pix": "Pix", "cartao": "Cartão"}.get(p.get("forma_pagamento"), p.get("forma_pagamento") or "—")
         linhas.append({
             "data": dia, "hora": _hora_local(momento), "cliente": medico_nome, "medico_id": p.get("medico_id"), "forma": forma,
-            "descricao": (f"Pacote de {horas}h" if horas else "Recarga de horas")
+            "descricao": (("Cobrança avulsa · " + f"{horas}h") if p.get("origem") == "cobranca_avulsa" and horas
+                          else f"Pacote de {horas}h" if horas else "Recarga de horas")
                          + (f" · {parcelas}x" if forma == "Cartão" and parcelas > 1 else ""),
             "valor": float(p.get("valor") or 0),
             "_ordem": str(momento),

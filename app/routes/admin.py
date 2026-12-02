@@ -1201,7 +1201,16 @@ def relatorios():
         'operacao': request.args.get('operacao', '').strip(),
         'usuario': request.args.get('usuario', '').strip(),
         'ordenar': request.args.get('ordenar', 'desc').strip() or 'desc',
+        'mes_ocorrencia': request.args.get('mes_ocorrencia', '').strip(),
+        'ordem_hc': 'crescente' if request.args.get('ordem_hc') == 'crescente' else 'consultorio',
     }
+    # v141: "mês de ocorrência" -- só as operações dentro do mês escolhido (vale no lugar de início/fim)
+    if tipo in ('agendamentos', 'transacoes', 'nao_faturadas') and filtros['mes_ocorrencia']:
+        _pm = relatorios_service.periodo_do_mes(filtros['mes_ocorrencia'])
+        if _pm:
+            filtros['data_inicio'], filtros['data_fim'] = _pm
+        else:
+            filtros['mes_ocorrencia'] = ''
 
     total_horas = None
     total_valor = None
@@ -1262,7 +1271,7 @@ def relatorios():
         except (ValueError, TypeError):
             _a, _m = _hoje_hc.year, _hoje_hc.month
         mes_receitas = f"{_a:04d}-{_m:02d}"
-        linhas, total_horas = relatorios_service.horas_por_consultorio(mes_receitas)
+        linhas, total_horas = relatorios_service.horas_por_consultorio(mes_receitas, filtros['ordem_hc'])
     elif tipo == 'nao_faturadas':
         linhas, total_valor = relatorios_service.listar_faturamento(
             data_inicio=filtros['data_inicio'] or None, data_fim=filtros['data_fim'] or None,
@@ -1286,6 +1295,99 @@ def relatorios():
         usuarios_filtro=(sorted({u['nome'] for u in usuarios_admin.listar()} | {relatorios_service.USUARIO_ADMIN_SEM_NOME}) if tipo == 'transacoes' else []),
         nfe_configurado=nfe_service.configurado(),
     )
+
+
+# ---------------------------------------------------------------------------
+# v141 (pedido do Paulo em 02/12/2026): aba "Faturamento" -- o admin gera um LINK de cobrança no Asaas, de um valor
+# e de uma quantidade de horas à escolha, para um cliente já cadastrado (Pix ou cartão, o cliente escolhe no link).
+# Ao pagar, o webhook do Asaas credita as horas e o valor entra nas Receitas como qualquer outro pagamento.
+# ---------------------------------------------------------------------------
+def _brl(v) -> str:
+    return f"{float(v or 0):,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+@admin_bp.route('/faturamento')
+@_admin_total
+def faturamento():
+    clientes = [{'id': m['id'], 'nome': m.get('nome') or '', 'email': m.get('email') or '', 'tel': m.get('telefone') or '',
+                 'doc': bool("".join(c for c in (m.get('cpf_cnpj') or '') if c.isdigit()))}
+                for m in db.listar_medicos_ativos()]
+    cobrancas = []
+    for p in creditos_db.listar_cobrancas_avulsas():
+        med = p.get('medicos') or {}
+        cobrancas.append({'id': p['id'], 'nome': med.get('nome') or '—', 'email': med.get('email') or '', 'medico_id': p.get('medico_id'),
+                          'valor': _brl(p.get('valor')), 'horas': p.get('horas_pacote'), 'status': p.get('status'),
+                          'link': p.get('invoice_url') or '', 'criado_em': (lambda d: f"{d[8:10]}/{d[5:7]}/{d[:4]}" if d else '')(relatorios_service._data_local(p.get('criado_em'))),
+                          'por': p.get('criado_por') or ''})
+    return render_template('admin_faturamento.html', clientes=clientes, cobrancas=cobrancas,
+                           preco_hora=creditos_db.preco_hora_avulsa(), asaas_ok=bool(Config.ASAAS_API_KEY))
+
+
+@admin_bp.route('/api/faturamento/cobranca', methods=['POST'])
+@_admin_total
+def api_faturamento_gerar_cobranca():
+    """Gera o link de cobrança no Asaas. Corpo: {medico_id, valor, horas}."""
+    from app.services import asaas_client
+    body = request.get_json(force=True, silent=True) or {}
+    medico = db.get_medico_by_id(str(body.get('medico_id') or '')) if body.get('medico_id') else None
+    if not medico:
+        return {'erro': 'Escolha um cliente já cadastrado.'}, 400
+    try:
+        valor = round(float(str(body.get('valor')).replace('.', '').replace(',', '.') if isinstance(body.get('valor'), str) else body.get('valor')), 2)
+        horas = int(body.get('horas'))
+    except (TypeError, ValueError):
+        return {'erro': 'Informe um valor (R$) e uma quantidade de horas válidos.'}, 400
+    if valor < 5:
+        return {'erro': 'O valor mínimo da cobrança é R$ 5,00.'}, 400
+    if valor > 50000:
+        return {'erro': 'Valor acima do limite de R$ 50.000,00 por cobrança. Confira se digitou certo.'}, 400
+    if horas < 1 or horas > 500:
+        return {'erro': 'A quantidade de horas deve ser um número inteiro de 1 a 500.'}, 400
+    if not Config.ASAAS_API_KEY:
+        return {'erro': 'O Asaas ainda não está configurado neste sistema (ASAAS_API_KEY no Render).'}, 503
+    try:
+        customer_id = asaas_client.criar_ou_obter_cliente(medico['nome'], medico.get('telefone') or '', medico['id'], medico.get('cpf_cnpj'))
+        cobranca = asaas_client.criar_cobranca_link(customer_id, valor, f"Horas Lifemax ({horas}h) — {medico['nome']}", referencia=f"avulsa-{medico['id']}")
+    except asaas_client.CpfCnpjObrigatorioError:
+        return {'erro': f"{medico['nome']} ainda não tem CPF/CNPJ cadastrado. Preencha em Clientes (ou peça ao cliente em “Meus dados”) — o Asaas exige para gerar a cobrança."}, 400
+    except Exception as e:
+        print(f"[faturamento] falha ao gerar cobrança: {type(e).__name__}: {e}", flush=True)
+        return {'erro': f'Não consegui gerar a cobrança no Asaas agora: {e}'}, 502
+    link = cobranca.get('invoiceUrl') or ''
+    if not link:
+        return {'erro': 'O Asaas não devolveu o link da cobrança. Tente novamente em instantes.'}, 502
+    reg = creditos_db.criar_registro_cobranca_avulsa(medico['id'], cobranca['id'], customer_id, valor, link, horas, _nome_usuario_admin_logado())
+    return {'status': 'ok', 'pagamento_id': reg['id'], 'link': link, 'valor': valor, 'horas': horas,
+            'cliente': {'id': medico['id'], 'nome': medico['nome'], 'email': medico.get('email') or ''}}, 201
+
+
+@admin_bp.route('/api/faturamento/email', methods=['POST'])
+@_admin_total
+def api_faturamento_email():
+    """Envia o link de uma cobrança avulsa por e-mail ao cliente escolhido na lista. Corpo: {pagamento_id, medico_id}."""
+    from app.services import email_service
+    body = request.get_json(force=True, silent=True) or {}
+    pg = creditos_db.obter_pagamento_por_id(str(body.get('pagamento_id') or ''))
+    if not pg or not pg.get('invoice_url') or pg.get('origem') not in ('cobranca_avulsa', None):
+        return {'erro': 'Cobrança não encontrada.'}, 404
+    medico = db.get_medico_by_id(str(body.get('medico_id') or '')) if body.get('medico_id') else None
+    if not medico or not (medico.get('email') or '').strip():
+        return {'erro': 'Este cliente não tem e-mail cadastrado.'}, 400
+    esc = email_service._esc
+    horas = pg.get('horas_pacote')
+    corpo = (f"<div style='font-family:Arial,sans-serif;max-width:520px'><h2 style='color:#0B3A57'>Link de pagamento — Lifemax</h2>"
+             f"<p>Olá, {esc(medico['nome'])}! Segue o link para o pagamento"
+             f"{f' das <strong>{horas}h</strong> de consultório' if horas else ''}, no valor de <strong>R$ {_brl(pg.get('valor'))}</strong>.</p>"
+             f"<p>Na página você escolhe pagar por <strong>Pix</strong> ou <strong>cartão</strong>. As horas entram no seu saldo assim que o pagamento é confirmado.</p>"
+             f"<p style='margin:22px 0'><a href='{esc(pg['invoice_url'])}' style='background:#0EA5A0;color:#fff;padding:13px 22px;border-radius:10px;text-decoration:none;font-weight:bold'>Pagar agora</a></p>"
+             f"<p style='color:#555;font-size:13px'>Se o botão não abrir, copie este endereço no navegador:<br>{esc(pg['invoice_url'])}</p></div>")
+    try:
+        ok = email_service.enviar_email([medico['email'].strip()], 'Link de pagamento — Lifemax', corpo)
+    except Exception as e:
+        return {'erro': f'Não consegui enviar o e-mail agora: {e}'}, 502
+    if not ok:
+        return {'erro': 'O envio de e-mail ainda não está configurado (SMTP). Use “Copiar link”.'}, 503
+    return {'status': 'ok', 'enviado_para': medico['email'].strip()}
 
 
 @admin_bp.route('/pagamentos/<pagamento_id>/emitir-nf', methods=['POST'])

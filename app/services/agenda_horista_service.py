@@ -95,9 +95,10 @@ def diagnostico_nome(nome: str) -> list[dict]:
         checks = [("Dora ON no admin (lista de clientes)", bool(m.get("dora_liberada"))),
                   ("Caixa 'permitir que a Dora agende' marcada pelo médico (Meus dados)", bool(m.get("dora_ativa"))),
                   ("Cadastro autorizado (não bloqueado)", m.get("autorizado") is not False),
-                  ("Especialidade preenchida", bool((m.get("especialidade") or "").strip())),
-                  ("Forma de atendimento (convênios ou formas de pagamento)", bool(m.get("convenios") or (m.get("formas_pagamento") or "").strip())),
-                  ("Valor da consulta particular preenchido", "valor da consulta particular" not in ass.faltando_para_dora(m))]
+                  ("Especialidade preenchida (só alerta o médico; não bloqueia)", bool((m.get("especialidade") or "").strip())),
+                  ("Forma de atendimento (só alerta o médico; não bloqueia)", bool(m.get("convenios") or (m.get("formas_pagamento") or "").strip())),
+                  ("Valor da consulta particular (só alerta o médico; não bloqueia)", "valor da consulta particular" not in ass.faltando_para_dora(m))]
+        checks = [(r, v) for r, v in checks]
         try:
             tem = bool(horarios_livres(m["id"], limite=1))
         except Exception as e:

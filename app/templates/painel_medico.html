@@ -371,7 +371,7 @@ if ("serviceWorker" in navigator) {
   <div class="saldo-txt"><div class="t">Saldo de horas</div><div class="v">{{ saldo_horas }}h</div></div>
   <div class="saldo-botoes">
     <button type="button" class="btn-pad verde" onclick="abrirModalCompra('horas')"><svg class="ic "><use href="#i-cart"/></svg> + Comprar horas</button>
-    <a class="btn-pad menta{{ ' piscar' if campos_faltando else '' }}" href="{{ url_for('medico_painel.pagina_dados_pessoais') }}"><svg class="ic "><use href="#i-user"/></svg> Meus dados</a>
+    <a class="btn-pad menta{{ ' piscar' if (campos_faltando or dora_pendencias) else '' }}" href="{{ url_for('medico_painel.pagina_dados_pessoais') }}"><svg class="ic "><use href="#i-user"/></svg> Meus dados</a>
   </div>
 </div>
 <div class="cards-rapidos">
@@ -406,6 +406,13 @@ if ("serviceWorker" in navigator) {
   </div>
   {% endif %}
 
+  {% if dora_pendencias %}
+  <div class="painel" id="dora-pendencias" style="border:2px solid #E53935;background:#FFF5F5;padding:14px 16px;margin-bottom:14px">
+    <div style="color:#C62828;font-weight:800;font-size:15px;margin-bottom:6px">🔴 Falta completar o seu cadastro para a Dora atender bem os seus pacientes</div>
+    <div style="font-size:14px">Preencha em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}" style="font-weight:700;color:#C62828">Meus dados</a> (os campos estão em vermelho): <strong>{{ dora_pendencias|map(attribute='rotulo')|join('; ') }}</strong>.</div>
+    <div style="font-size:12.5px;color:#62788A;margin-top:4px">A Dora usa essas informações para dizer ao paciente a sua especialidade, como você atende e o valor da consulta.</div>
+  </div>
+  {% endif %}
   {% if dora_consultas %}
   <div class="painel" id="dora-aviso" style="border:2px solid #D32F2F;background:#FFF5F5;padding:14px 16px;margin-bottom:14px">
     <div style="color:#C62828;font-weight:800;font-size:15px;margin-bottom:8px">{% set novas = dora_consultas|selectattr('nova')|list %}{% if novas %}🔴 {{ novas|length }} consulta(s) NOVA(S) agendada(s) pela Dora{% else %}📅 Consultas agendadas pela Dora{% endif %}</div>

@@ -268,8 +268,8 @@
     {% if true %}
     <h3 style="font-size:15px;margin:16px 0 6px">Dora — agenda dos seus pacientes</h3>
     <p style="font-size:13px;color:var(--ink-muted);margin-bottom:10px">A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
-      Ela só agenda enquanto a assinatura estiver em dia: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
-    {% if dora.faltando %}<div style="background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">Para a Dora poder agendar, preencha acima e salve: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
+      Ela passa a agendar assim que a assinatura é paga, e para quando o prazo pago acaba: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
+    {% if dora.faltando %}<div style="background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">Falta preencher (campos em vermelho acima) e salvar: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
     <div style="font-size:13.5px;font-weight:600;margin-bottom:8px">
       {% if dora.ativa_paga %}✅ Assinatura em dia — a Dora agenda para você até {{ dora.pago_ate }}.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}
       {% elif dora.status == 'aguardando' %}⏳ Aguardando o pagamento da primeira cobrança.
@@ -384,6 +384,16 @@ function validarObrigatorios(extras) {
   return faltando;
 }
 CAMPOS_OBRIGATORIOS.forEach(id => { const el = document.getElementById(id); if (el) el.addEventListener('input', () => limparErroCampo(id)); });
+// v134: campos que faltam para a Dora (só quem contratou): ficam em vermelho até preencher; NÃO impedem salvar
+const CAMPOS_DORA_VERMELHOS = {{ dora_campos_vermelhos|tojson }};
+CAMPOS_DORA_VERMELHOS.forEach(id => {
+  const el = document.getElementById(id); if (!el) return;
+  const vazio = () => !String(el.value || '').trim();
+  const marcar = () => { limparErroCampo(id); if (vazio()) { el.classList.add('campo-erro'); const lab = document.querySelector('label[for="' + id + '"]'); if (lab) lab.classList.add('label-erro');
+    const m = document.createElement('div'); m.className = 'msg-erro'; m.dataset.campo = id; m.textContent = 'A Dora precisa desta informação.'; el.insertAdjacentElement('afterend', m); } };
+  marcar(); el.addEventListener('input', () => { limparErroCampo(id); });
+});
+if (CAMPOS_DORA_VERMELHOS.length) { const _p = document.getElementById(CAMPOS_DORA_VERMELHOS[0]); if (_p) setTimeout(() => _p.scrollIntoView({behavior:'smooth', block:'center'}), 400); }
 
 function marcarDocumento(erro) {
   const card = document.getElementById('card-documento'); if (!card) return;

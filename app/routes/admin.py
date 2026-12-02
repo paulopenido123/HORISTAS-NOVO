@@ -286,7 +286,6 @@ def clientes():
             _f = []
             if not _m.get('dora_ativa'):
                 _f.append('o médico não marcou "permitir que a Dora agende" em Meus dados')
-            _f += ['falta ' + x for x in _ass.faltando_para_dora(_m)]
             _m['dora_falta'] = '; '.join(_f)
     # v119: filtros combináveis -- aguardando liberação / sem comprar há N dias / sem reservar há N dias / com ou sem saldo.
     # Os dias são digitados pelo admin (v113 tinha só 30 fixo). Quem nunca comprou/reservou conta desde o cadastro.

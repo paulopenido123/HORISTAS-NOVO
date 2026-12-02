@@ -480,6 +480,14 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v135 — Pagamento é o único pré-requisito da Dora; pendências do cadastro viram aviso (não bloqueio)
+- **Caso real (02/12/2026):** o médico Paulo estava ON, com caixa marcada, mas sem "valor da consulta particular" e a Dora não o achava. Nova regra do Paulo: o **único pré-requisito é o pagamento** (ON). Especialidade, forma de atendimento e valor da consulta **não bloqueiam mais** a assinatura, a ativação nem a busca da Dora.
+- **Aviso ao médico (só quem contratou a Dora / está ON):** faixa vermelha no dashboard listando o que falta; botão **"Meus dados" pisca**; em Meus dados os campos (especialidade, convênios/formas de pagamento, valor da consulta) ficam **em vermelho** com "A Dora precisa desta informação" até serem preenchidos (não impedem salvar). Some sozinho ao preencher.
+- Painel das consultas da Dora: mensagens novas (Dora OFF / desativada por ele / falta completar).
+- Diagnóstico (v134): os 3 itens de cadastro aparecem como "só alerta o médico; não bloqueia".
+- Risco conhecido: com cadastro incompleto, a Dora pode não ter valor/forma de atendimento para informar ao paciente (ela informa o que existir).
+- Sem SQL novo. Testes: teste_v134 (~50 verificações; inclui o caso do Paulo).
+
 ## v134 — Diagnóstico da Dora (por que ela não acha o médico)
 - **Admin → Clientes → "🔎 Diagnóstico da Dora"** (`/admin/dora-diagnostico`, só admin total): digite o nome e veja, médico a médico, cada condição (Dora ON, caixa do médico, autorizado, especialidade, forma de atendimento, valor da consulta) com ✅/❌; se a chave `DORA_API_KEY` está configurada; e as **últimas 30 chamadas da Dora** a este sistema (rota, resposta 200/401/404/500, se enviou chave). Sem chamadas = o problema está no sistema da Dora.
 - No sistema mãe (v1.90.2): chave recusada (401/403) deixa de parecer "médico sem agenda" — a Dora diz que não conseguiu consultar e o Paulo é avisado.

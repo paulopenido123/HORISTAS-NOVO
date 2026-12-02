@@ -76,7 +76,12 @@ def painel():
                 dora_por_reserva.setdefault(str(c_.get("reserva_id")), []).append(c_)
         except Exception as e:
             print(f"[painel] consultas da Dora ignoradas: {e}", flush=True)
-    return render_template("painel_medico.html", dora_consultas=dora_consultas, dora_por_reserva=dora_por_reserva,
+    try:
+        from app.services import dora_assinatura_service as _ad
+        dora_pendencias = _ad.pendencias_dora(medico)
+    except Exception:
+        dora_pendencias = []
+    return render_template("painel_medico.html", dora_pendencias=dora_pendencias, dora_consultas=dora_consultas, dora_por_reserva=dora_por_reserva,
                             enderecos_consultorio=enderecos_consultorio, medico=medico, saldo=saldo, saldo_horas=saldo_horas,
                             transacoes=transacoes, precos=precos,
                             horas_minimas=horas_minimas, preco_minimo=preco_minimo,
@@ -236,7 +241,8 @@ def pagina_dados_pessoais():
                             lana_definida=bool(medico.get("lana_senha_hash")),
                             lana_liberada=bool(medico.get("lana_liberada")) and Config.LANA_HABILITADA,
                             dora_liberada=bool(medico.get("dora_liberada")), dora_ativa=bool(medico.get("dora_ativa")),
-                            dora=_dora_resumo(medico))
+                            dora=_dora_resumo(medico),
+                            dora_campos_vermelhos=[i for x in __import__("app.services.dora_assinatura_service", fromlist=["x"]).pendencias_dora(medico) for i in x["campos"]])
 
 
 @medico_painel_bp.route("/api/perfil/contrato/enviar", methods=["POST"])
@@ -451,11 +457,6 @@ def salvar_opcao_dora():
     """v129: o médico (só se o admin liberou a Dora) escolhe se quer que a Dora agende/remarque/cancele consultas dele."""
     m = db.get_medico_by_id(medico_logado_id())
     ativa = bool((request.get_json(force=True) or {}).get("ativa"))
-    if ativa:
-        from app.services import dora_assinatura_service as _ass
-        falta = _ass.faltando_para_dora(m)
-        if falta:
-            return jsonify({"erro": "Para ativar a Dora, preencha em Meus dados: " + "; ".join(falta) + "."}), 400
     db.get_client().table("medicos").update({"dora_ativa": ativa}).eq("id", m["id"]).execute()
     return jsonify({"resultado": "Opção salva.", "ativa": ativa})
 

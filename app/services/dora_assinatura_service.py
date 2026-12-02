@@ -46,11 +46,28 @@ def faltando_para_dora(m: dict) -> list[str]:
     return f
 
 
+CAMPOS_DORA = {"especialidade": ["especialidade"], "forma de atendimento (convênios aceitos e/ou formas de pagamento)": ["convenios", "formas_pagamento"],
+               "valor da consulta particular": ["valor_consulta"]}
+
+
+def dora_contratada(m: dict) -> bool:
+    """Já contratou (assinatura criada/paga) ou está ON: a partir daí o médico é avisado do que falta no cadastro."""
+    return bool(m and (m.get("dora_liberada") or m.get("dora_assinatura_id") or m.get("dora_pago_ate")))
+
+
+def pendencias_dora(m: dict) -> list[dict]:
+    """[{rotulo, campos:[ids dos campos em Meus dados]}] do que falta, só para quem contratou a Dora."""
+    if not dora_contratada(m):
+        return []
+    falt = faltando_para_dora(m)
+    return [{"rotulo": r, "campos": ids} for r, ids in CAMPOS_DORA.items() if r in falt]
+
+
 def dora_pode_agendar(m: dict) -> bool:
     """v132: o "Dora ON" é o interruptor. Pagamento liga sozinho, vencimento desliga sozinho (expirar_vencidas) e o admin
-    liga/desliga à mão a qualquer momento, com ou sem pagamento."""
-    return bool(m and m.get("dora_liberada") and m.get("dora_ativa") and m.get("autorizado") is not False
-                and not faltando_para_dora(m))
+    liga/desliga à mão a qualquer momento, com ou sem pagamento. v134: o ÚNICO pré-requisito é o pagamento (ON); cadastro
+    incompleto (especialidade, forma de atendimento, valor) NÃO bloqueia: o médico é avisado e os campos ficam em vermelho."""
+    return bool(m and m.get("dora_liberada") and m.get("dora_ativa") and m.get("autorizado") is not False)
 
 
 def _adicionar_mes(d: date) -> date:
@@ -149,9 +166,6 @@ def assinar(m: dict, forma: str) -> dict:
     """Cria a assinatura (ou reaproveita a pendente) e devolve o link seguro do Asaas para o médico pagar a 1ª cobrança."""
     if forma not in ("cartao", "pix"):
         raise AssinaturaErro("Escolha cartão ou Pix.")
-    f = faltando_para_dora(m)
-    if f:
-        raise AssinaturaErro("Antes de assinar, preencha em Meus dados: " + "; ".join(f) + ".")
     if m.get("dora_assinatura_id") and m.get("dora_assinatura_status") in ("ativa", "aguardando") and m.get("dora_assinatura_forma") == forma:
         cobs = asaas_client.cobrancas_da_assinatura(m["dora_assinatura_id"])
         pend = next((x for x in cobs if x.get("status") == "PENDING" and x.get("invoiceUrl")), None)
@@ -208,4 +222,4 @@ def resumo_para_painel(m: dict) -> dict:
     ate = _d(m.get("dora_pago_ate"))
     return {"preco": Config.DORA_PRECO_MENSAL, "cortesia": False, "ativa_paga": acesso_pago(m),
             "pago_ate": ate.strftime("%d/%m/%Y") if ate else None, "status": m.get("dora_assinatura_status"),
-            "forma": m.get("dora_assinatura_forma"), "faltando": faltando_para_dora(m)}
+            "forma": m.get("dora_assinatura_forma"), "faltando": [x["rotulo"] for x in pendencias_dora(m)], "liberada": bool(m.get("dora_liberada"))}

@@ -8,9 +8,9 @@ a.v{color:#0B3A57;font-weight:700;text-decoration:none}.aviso{background:#FFF4E5
 <p><a class="v" href="{{ url_for('medico_painel.painel') }}">← Voltar ao painel</a></p>
 <h2 style="margin:6px 0">Consultas da Dora</h2>
 <p class="m">Pacientes que a Dora marcou dentro das horas de consultório que você reservou. Você recebe um e-mail a cada marcação. Se precisar mudar o horário ou cancelar, <strong>ligue para o paciente</strong>: o telefone dele está em cada consulta.</p>
-{% if not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> para você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>
-{% elif not dora.ativa_paga %}<div class="aviso">A Dora <strong>não está agendando</strong>: a assinatura não está em dia. <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}#card-lana">Assinar ou renovar em Meus dados</a>.</div>
-{% elif dora.faltando %}<div class="aviso">A Dora <strong>não está agendando</strong>: falta preencher em Meus dados: {{ dora.faltando|join('; ') }}.</div>{% endif %}
+{% if not medico.dora_liberada %}<div class="aviso">A Dora está <strong>OFF</strong> para você: ela não marca novas consultas. Ela liga sozinha quando a assinatura é paga (<a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}#card-lana">Meus dados</a>).</div>
+{% elif not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> por você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>
+{% elif dora.faltando %}<div class="aviso">Falta completar em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>: {{ dora.faltando|join('; ') }}.</div>{% endif %}
 {% for c in consultas %}
 <div class="c {{ 'cancelada' if c.status == 'cancelada' }}" {% if c.nova %}style="border:2px solid #D32F2F;background:#FFF5F5"{% endif %}><div>
   {% if c.nova %}<div style="color:#C62828;font-weight:800;font-size:12px">🔴 NOVA — agendada pela Dora</div>{% endif %}

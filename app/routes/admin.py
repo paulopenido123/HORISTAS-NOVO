@@ -277,6 +277,17 @@ def clientes():
     # calcula o saldo em horas direto dos dados que já vieram no
     # select("*"), sem nenhuma consulta extra por médico.
     pacotes_horas = creditos_db.listar_pacotes_horas()
+    # v132: o botão "Dora ON/OFF" mostra, no balãozinho, o que ainda impede a Dora de agendar para o médico.
+    from app.services import dora_assinatura_service as _ass
+    for _m in lista:
+        if _m.get('dora_liberada'):
+            _f = []
+            if not _m.get('dora_ativa'):
+                _f.append('o médico não marcou "permitir que a Dora agende" em Meus dados')
+            if not _ass.acesso_pago(_m):
+                _f.append('assinatura de R$ 49 não está em dia')
+            _f += ['falta ' + x for x in _ass.faltando_para_dora(_m)]
+            _m['dora_falta'] = '; '.join(_f)
     # v119: filtros combináveis -- aguardando liberação / sem comprar há N dias / sem reservar há N dias / com ou sem saldo.
     # Os dias são digitados pelo admin (v113 tinha só 30 fixo). Quem nunca comprou/reservou conta desde o cadastro.
     from datetime import datetime, timedelta
@@ -979,16 +990,18 @@ def assistentes_cliente(medico_id):
         flash('Cliente não encontrado.', 'erro')
         return redirect(url_for('admin.clientes'))
     quem = request.form.get('quem')
-    if quem not in ('lana', 'dora', 'dora_cortesia'):
+    if quem not in ('lana', 'dora'):
         flash('Opção inválida.', 'erro')
         return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
     liberar = request.form.get('liberar') == '1'
-    upd = {'dora_cortesia': liberar} if quem == 'dora_cortesia' else {f'{quem}_liberada': liberar}
+    upd = {f'{quem}_liberada': liberar}
     if quem == 'dora' and not liberar:
         upd['dora_ativa'] = False
     db.get_client().table('medicos').update(upd).eq('id', medico_id).execute()
     print(f"[admin] {quem.upper()} {'liberada' if liberar else 'bloqueada'} para {medico_id} por admin_usuario_id={session.get('admin_usuario_id')}", flush=True)
-    flash(f"{'Cortesia da Dora' if quem == 'dora_cortesia' else quem.capitalize()} {'liberada' if liberar else 'bloqueada'} para {medico['nome']}.", 'ok')
+    flash(f"{quem.capitalize()} {'LIGADA (ON)' if liberar else 'DESLIGADA (OFF)'} para {medico['nome']}.", 'ok')
+    if request.form.get('volta') == 'lista':
+        return redirect(url_for('admin.clientes'))
     return redirect(url_for('admin.visualizar_cliente', medico_id=medico_id))
 
 

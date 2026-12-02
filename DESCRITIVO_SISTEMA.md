@@ -480,6 +480,13 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v132 — Botão "Dora ON/OFF" na lista de clientes, valor da consulta obrigatório, sem cortesia
+- **Dora ON/OFF:** botão ao lado do nome do cliente em Admin → Clientes (verde = ON, vermelho = OFF; só admin total). Substitui o botão "liberar Dora" da página do médico. O balão mostra se ela já pode agendar ou o que falta (médico não marcou a caixa, assinatura vencida, falta especialidade/forma de atendimento/valor). Desligar derruba tudo e desmarca a escolha do médico.
+- **Valor da consulta particular** (campo já existente em Meus dados, agora com esse nome): sem ele o médico **não consegue assinar a Dora nem ativá-la** (`faltando_para_dora`) e a Dora não agenda.
+- **Cortesia removida** (botão, rota e regra): só agenda quem tem assinatura paga. A coluna `dora_cortesia` fica no banco sem uso (nada a rodar).
+- **Dora não achava o horista "Paulo":** a causa era o texto do prompt (procurava horista só se o nome não fosse de médico fixo). Corrigido no sistema mãe (v1.90.1): com um nome dito, busca nos dois sistemas e, se achar nos dois, pergunta qual. Se o texto foi salvo em Admin → WhatsApp, é preciso restaurar o padrão ou colar a nova regra.
+- Sem SQL novo. Teste: teste_v132 (inclui valor obrigatório, lista ON/OFF, cortesia recusada).
+
 ## v131 — Dora com assinatura paga (R$ 49/mês), ciência do paciente, endereço e aviso vermelho; Lana suspensa
 - **Lana SUSPENDIDA (30/11/2026):** `LANA_HABILITADA` (padrão 0). Desligada, `/api/lana/*` responde 503 e o admin/painel não mostram a Lana. Para religar: variável `LANA_HABILITADA=1` no Render. Nada do código da Lana foi apagado.
 - **Dora só para médico que PAGA:** R$ 49,00/mês (`DORA_PRECO_MENSAL`). Regra única `dora_pode_agendar`: liberada pelo admin **e** ativada pelo médico **e** autorizado **e** (cortesia **ou** `dora_pago_ate` >= hoje) **e** especialidade preenchida **e** forma de atendimento (convênios ou formas de pagamento) preenchida. Sem carência: venceu, a Dora para; para o paciente o médico "não existe" (404 sem motivo, nem o nome é citado).

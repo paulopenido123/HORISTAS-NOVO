@@ -189,7 +189,7 @@
       <h2>Dados de atendimento</h2>
       <div class="grid-2">
         <div>
-          <label for="valor_consulta">Valor da consulta (R$)</label>
+          <label for="valor_consulta">Valor da consulta particular (R$)</label>
           <input type="number" step="0.01" id="valor_consulta" name="valor_consulta" value="{{ medico.valor_consulta or '' }}">
         </div>
         <div>
@@ -271,12 +271,11 @@
       Ela só agenda enquanto a assinatura estiver em dia: <strong>R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }} por mês</strong>. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
     {% if dora.faltando %}<div style="background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-bottom:10px">Para a Dora poder agendar, preencha acima e salve: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
     <div style="font-size:13.5px;font-weight:600;margin-bottom:8px">
-      {% if dora.cortesia %}✅ Acesso à Dora liberado pela Lifemax (cortesia).
-      {% elif dora.ativa_paga %}✅ Assinatura em dia — a Dora agenda para você até {{ dora.pago_ate }}.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}
+      {% if dora.ativa_paga %}✅ Assinatura em dia — a Dora agenda para você até {{ dora.pago_ate }}.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}
       {% elif dora.status == 'aguardando' %}⏳ Aguardando o pagamento da primeira cobrança.
       {% else %}⚠️ Assinatura não ativa{% if dora.pago_ate %} (venceu em {{ dora.pago_ate }}){% endif %}: a Dora não agenda para você.{% endif %}
     </div>
-    {% if not dora.cortesia %}
+    {% if true %}
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
       <button type="button" class="btn" onclick="assinarDora('cartao')">Assinar no cartão (cobra todo mês sozinho)</button>
       <button type="button" class="btn" style="background:#0B3A57" onclick="assinarDora('pix')">Assinar no Pix (um Pix por mês)</button>

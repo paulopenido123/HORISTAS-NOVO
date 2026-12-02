@@ -67,7 +67,6 @@ def buscar_por_nome(nome: str) -> list[dict]:
     if len(nome) < 4:
         raise AgendaErro("Informe pelo menos 4 letras do nome do médico.")
     from app.services import dora_assinatura_service as ass
-    ass.expirar_vencidas()
     achados = (db.get_client().table("medicos").select("*").ilike("nome", f"%{nome}%")
                .eq("dora_liberada", True).eq("dora_ativa", True).limit(10).execute().data)
     saida = []
@@ -92,7 +91,8 @@ def diagnostico_nome(nome: str) -> list[dict]:
         return []
     saida = []
     for m in db.get_client().table("medicos").select("*").ilike("nome", f"%{nome}%").limit(15).execute().data:
-        checks = [("Dora ON no admin (lista de clientes)", bool(m.get("dora_liberada"))),
+        checks = [("Termo de adesão da Dora aceito pelo médico (Meus dados)", bool(m.get("dora_contrato_aceito_em"))),
+                  ("Dora ON no admin (lista de clientes)", bool(m.get("dora_liberada"))),
                   ("Caixa 'permitir que a Dora agende' marcada pelo médico (Meus dados)", bool(m.get("dora_ativa"))),
                   ("Cadastro autorizado (não bloqueado)", m.get("autorizado") is not False),
                   ("Especialidade preenchida (só alerta o médico; não bloqueia)", bool((m.get("especialidade") or "").strip())),
@@ -116,10 +116,33 @@ def _horas_da_reserva(r: dict) -> list[str]:
     return []
 
 
+def duracao_consulta_min(m: dict | None) -> int:
+    """v139: tempo da consulta informado em Meus dados ("30 minutos", "45", "1h", "1h30"). Sem informação válida = 30 min."""
+    import re
+    m = m or {}
+    t = str(m.get("tempo_consulta") or "").lower().strip()
+    v = None
+    if t:
+        h = re.search(r"(\d+)\s*(?:h|hora)", t)
+        mi = re.search(r"(\d+)\s*(?:m|min)", t)
+        if h:
+            v = int(h.group(1)) * 60 + (int(mi.group(1)) if mi else (int(re.search(r"h\s*(\d{1,2})\b", t).group(1)) if re.search(r"h\s*(\d{1,2})\b", t) else 0))
+        else:
+            n = re.search(r"\d+", t)
+            v = int(n.group(0)) if n else None
+    if not v:
+        v = m.get("horista_duracao_consulta_min") or 30
+    return min(60, max(10, int(v)))
+
+
+def janelas_da_hora(hora: str, duracao: int) -> list[str]:
+    return _janelas(hora, duracao)
+
+
 def _janelas(hora: str, duracao: int) -> list[str]:
     h, m = int(hora[:2]), int(hora[3:5])
     base = h * 60 + m
-    return [f"{(base + k) // 60:02d}:{(base + k) % 60:02d}" for k in range(0, 60, duracao)]
+    return [f"{(base + k) // 60:02d}:{(base + k) % 60:02d}" for k in range(0, 60, duracao) if k + duracao <= 60]
 
 
 def horarios_livres(medico_id: str, de: str | None = None, ate: str | None = None, limite: int | None = None) -> list[dict]:
@@ -131,9 +154,8 @@ def horarios_livres(medico_id: str, de: str | None = None, ate: str | None = Non
     if d1 < d0:
         return []
     c = db.get_client()
-    med = c.table("medicos").select("horista_duracao_consulta_min").eq("id", medico_id).execute().data
-    dur = int((med[0].get("horista_duracao_consulta_min") if med else None) or 30)
-    dur = min(60, max(10, dur))
+    med = c.table("medicos").select("horista_duracao_consulta_min,tempo_consulta").eq("id", medico_id).execute().data
+    dur = duracao_consulta_min(med[0] if med else None)
     reservas = (c.table("reservas").select("id,consultorio_id,data,periodo,tipo_reserva,hora_inicio,quantidade_horas,status")
                 .eq("medico_id", medico_id).neq("status", "cancelada")
                 .gte("data", d0.isoformat()).lte("data", d1.isoformat()).order("data").execute().data)
@@ -142,6 +164,12 @@ def horarios_livres(medico_id: str, de: str | None = None, ate: str | None = Non
     ocupados = {(_s(x["data"], 10), _s(x["horario"], 5)) for x in
                 c.table("consultas_horista").select("data,horario").eq("medico_id", medico_id).eq("status", "agendada")
                 .gte("data", d0.isoformat()).lte("data", d1.isoformat()).execute().data}
+    try:  # v139: janelas que o médico marcou como "já tenho paciente" (tabela nova; sem o SQL ela não existe e nada muda)
+        ocupados |= {(_s(x["data"], 10), _s(x["horario"], 5)) for x in
+                     c.table("horista_slots_ocupados").select("data,horario").eq("medico_id", medico_id)
+                     .gte("data", d0.isoformat()).lte("data", d1.isoformat()).execute().data}
+    except Exception as e:
+        print(f"[agenda_horista] horários ocupados indisponíveis: {e}", flush=True)
     cons = {x["id"]: x for x in c.table("consultorios").select("id,nome,andar").execute().data}
     saida = []
     for r in reservas:
@@ -352,3 +380,83 @@ def alterar_horario_pelo_medico(consulta_id: str, medico_id: str, data: str, hor
     except psycopg2.errors.UniqueViolation:
         raise AgendaErro("Esse horário acabou de ser ocupado.", 409)
     return {"paciente_nome": r[0]["paciente_nome"], "paciente_telefone": r[0]["paciente_telefone"]}
+
+
+# ---------- v139: "tem algum paciente agendado?" (só para quem aceitou o termo da Dora) ----------
+
+def _fim(horario: str, dur: int) -> str:
+    h, m = int(horario[:2]), int(horario[3:5])
+    t = h * 60 + m + dur
+    return f"{t // 60:02d}:{t % 60:02d}"
+
+
+def janelas_da_reserva(medico_id: str, reserva_id: str) -> dict:
+    """Janelas de consulta (conforme o tempo de consulta do médico) dentro de UMA reserva dele, marcando as que já têm paciente
+    (marcadas por ele ou já agendadas pela Dora)."""
+    c = db.get_client()
+    r = db.get_reserva_by_id(reserva_id)
+    if not r or str(r.get("medico_id")) != str(medico_id) or r.get("status") == "cancelada":
+        raise AgendaErro("Reserva não encontrada.", 404)
+    med = db.get_medico_by_id(medico_id) or {}
+    dur = duracao_consulta_min(med)
+    dia = _s(r["data"], 10)
+    marcadas = set()
+    try:
+        marcadas = {_s(x["horario"], 5) for x in c.table("horista_slots_ocupados").select("horario").eq("medico_id", medico_id).eq("data", dia).execute().data}
+    except Exception as e:
+        print(f"[agenda_horista] horários ocupados indisponíveis: {e}", flush=True)
+    dora = {_s(x["horario"], 5) for x in c.table("consultas_horista").select("horario").eq("medico_id", medico_id).eq("data", dia).eq("status", "agendada").execute().data}
+    janelas = []
+    for hora in _horas_da_reserva(r):
+        for j in _janelas(hora, dur):
+            janelas.append({"horario": j, "fim": _fim(j, dur), "ocupada": j in marcadas, "da_dora": j in dora})
+    janelas.sort(key=lambda x: x["horario"])
+    return {"reserva_id": reserva_id, "data": dia, "duracao_min": dur, "janelas": janelas}
+
+
+def salvar_ocupadas(medico_id: str, reserva_id: str, ocupadas: list[str]) -> dict:
+    info = janelas_da_reserva(medico_id, reserva_id)
+    validas = {j["horario"] for j in info["janelas"] if not j["da_dora"]}
+    quer = {_s(h, 5) for h in (ocupadas or [])} & validas
+    c = db.get_client()
+    for h in validas:
+        c.table("horista_slots_ocupados").delete().eq("medico_id", medico_id).eq("data", info["data"]).eq("horario", h).execute()
+    for h in sorted(quer):
+        try:
+            c.table("horista_slots_ocupados").insert({"medico_id": medico_id, "data": info["data"], "horario": h}).execute()
+        except psycopg2.errors.UniqueViolation:
+            pass
+    return {"ocupadas": sorted(quer)}
+
+
+def liberar_slots_da_reserva(reserva: dict) -> None:
+    """Reserva cancelada: as marcações de "já tenho paciente" daquelas horas deixam de valer."""
+    try:
+        horas = sorted(_horas_da_reserva(reserva))
+        if not horas:
+            return
+        c = db.get_client()
+        c.table("horista_slots_ocupados").delete().eq("medico_id", reserva["medico_id"]).eq("data", _s(reserva["data"], 10)) \
+            .gte("horario", horas[0]).lt("horario", _fim(horas[-1], 60)).execute()
+    except Exception as e:
+        print(f"[agenda_horista] liberar horários da reserva falhou: {e}", flush=True)
+
+
+def reservas_futuras_com_janelas(medico_id: str) -> list[dict]:
+    agora = agora_brt()
+    c = db.get_client()
+    rs = (c.table("reservas").select("id,consultorio_id,data,periodo,tipo_reserva,hora_inicio,quantidade_horas,status")
+          .eq("medico_id", medico_id).neq("status", "cancelada").gte("data", agora.date().isoformat()).order("data").execute().data)
+    cons = {x["id"]: x for x in c.table("consultorios").select("id,nome,andar").execute().data}
+    saida = []
+    for r in rs:
+        try:
+            info = janelas_da_reserva(medico_id, r["id"])
+        except AgendaErro:
+            continue
+        if info["data"] == agora.date().isoformat():
+            info["janelas"] = [j for j in info["janelas"] if j["horario"] > agora.strftime("%H:%M")]
+        if info["janelas"]:
+            co = cons.get(r["consultorio_id"], {})
+            saida.append({**info, "sala": co.get("nome"), "andar": co.get("andar")})
+    return saida

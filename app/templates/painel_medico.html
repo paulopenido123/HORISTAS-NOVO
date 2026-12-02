@@ -429,7 +429,7 @@ if ("serviceWorker" in navigator) {
   </div>
   {% endif %}
   {# v137: Quadro de avisos da Dora (últimas 3 consultas marcadas) + um único botão. Só aparece com consultas da Dora ou Dora ON. #}
-  {% if dora_consultas or medico.dora_liberada %}
+  {% if dora_consultas or medico.dora_contrato_aceito_em %}
   {% set novas = dora_consultas|selectattr('nova')|list %}
   <div class="painel quadro-avisos" id="dora-aviso">
     <div class="qa-topo">

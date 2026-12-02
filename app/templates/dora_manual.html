@@ -1,0 +1,58 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Manual da Dora — Lifemax</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any"><link rel="stylesheet" href="/static/css/base-mobile.css">
+<style>:root{--teal:#0EA5A0;--teal-dark:#0C8B87;--navy:#0B3A57;--mint:#D8F1EF;--line:#E1EAEE;--coral:#D65C3F}
+body{margin:0;background:#F5F8F9;font-family:Manrope,Inter,Arial,sans-serif;color:#10222E}.w{max-width:820px;margin:auto;padding:18px 16px 70px}
+a.v{color:var(--navy);font-weight:800;text-decoration:none}
+.tit{display:flex;align-items:center;gap:12px;margin:10px 0 6px}.tit .ic{width:46px;height:46px;border-radius:14px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:24px}.tit h2{margin:0;color:var(--navy);font-size:24px}
+.sub{color:#55707C;font-size:14px;line-height:1.5;margin:0 0 14px}
+.c{background:#fff;border:1px solid var(--line);border-radius:18px;padding:16px 18px;margin-bottom:12px;box-shadow:0 4px 14px rgba(10,50,80,.05)}
+.c h3{margin:0 0 8px;font-size:17px;color:var(--navy)}.c p,.c li{font-size:14.5px;line-height:1.55;margin:6px 0}.c ul{margin:6px 0 6px 18px;padding:0}
+.dest{background:var(--mint);border-color:var(--teal)}
+.num{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:28px;border-radius:50%;background:var(--teal);color:#fff;font-weight:800;font-size:14px;margin-right:8px}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--teal);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;text-decoration:none}
+.btn.sec{background:#fff;color:var(--navy);border:1.5px solid var(--navy)}
+.linha{display:flex;gap:10px;flex-wrap:wrap}</style></head><body><div class="w">
+<p><a class="v" href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">← Voltar para Meus dados</a></p>
+<div class="tit"><span class="ic">📖</span><h2>Manual da Dora</h2></div>
+<p class="sub">Um resumo, em linguagem simples, dos termos e condições que você aceita ao usar a Dora. O texto completo é o <strong>Termo de Adesão</strong>.</p>
+
+<div class="c dest"><h3>O que é a Dora</h3>
+<p>A Dora é a secretária virtual da Lifemax no WhatsApp. Ela atende os pacientes, oferece os horários livres da <strong>sua agenda</strong> e marca a consulta direto nela.</p>
+<p>É <strong>gratuita, por prazo indeterminado</strong>, um benefício para quem usa os consultórios da Lifemax por horas. A Lifemax pode alterar, suspender, encerrar ou passar a cobrar pelo serviço, <strong>avisando você com pelo menos 60 dias de antecedência</strong>.</p></div>
+
+<div class="c"><h3><span class="num">1</span>Quando a Dora consegue agendar</h3>
+<ul><li>Você precisa ter <strong>saldo positivo de horas</strong> no sistema.</li>
+<li>Você precisa ter <strong>pelo menos uma hora reservada</strong> na sua agenda: a Dora só oferece horários dentro das horas que você reservou.</li>
+<li>Os seus dados em <strong>Meus dados</strong> devem estar completos e atualizados (especialidade, valor da consulta, convênios e formas de pagamento). Se faltar algo, o botão “Meus dados” pisca e os campos ficam em vermelho, mas isso <strong>não impede</strong> a Dora de agendar.</li></ul>
+<p>Se alguma condição não for atendida, a Dora pode deixar de agendar. Ela só confirma ao paciente uma consulta que de fato entrou na sua agenda.</p></div>
+
+<div class="c"><h3><span class="num">2</span>Tempo da consulta</h3>
+<p>Informe em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>, no campo <strong>“Tempo médio de consulta”</strong>, quanto dura a sua consulta (ex.: 30 minutos). Se você não informar, a Dora considera <strong>30 minutos</strong>: uma hora reservada vira <strong>2 horários</strong> de consulta.</p></div>
+
+<div class="c"><h3><span class="num">3</span>Informe quando já tiver paciente</h3>
+<p>Toda vez que você reservar uma hora, o sistema pergunta: <strong>“Tem algum paciente agendado?”</strong>. Para cada horário, marque <em>Sim, tenho paciente</em> ou <em>Não, deixar em aberto</em>.</p>
+<p><strong>Horário que você deixa em aberto pode ser oferecido pela Dora.</strong> Por isso, preencha com cuidado: assim ela não deixa de agendar em horário vago, e também não marca em horário que já tem paciente.</p>
+<p>Você pode corrigir isso a qualquer momento na página <a href="{{ url_for('medico_painel.pagina_dora_horarios') }}">Horários com paciente</a>.</p></div>
+
+<div class="c"><h3><span class="num">4</span>A agenda é sua responsabilidade</h3>
+<ul><li>Todas as consultas marcadas pela Dora ficam registradas na <strong>sua agenda</strong> (Consultas da Dora, no seu painel). Você também recebe um e-mail a cada marcação.</li>
+<li>Conferir, atualizar e acompanhar a agenda é <strong>responsabilidade exclusiva sua</strong>.</li>
+<li>Se precisar alterar ou cancelar uma consulta já marcada, <strong>você</strong> entra em contato com o paciente e providencia o reagendamento.</li>
+<li>A Lifemax não é obrigada a avisar pacientes sobre mudanças que você fizer, nem a monitorar a sua agenda.</li>
+<li>As secretárias presenciais da Lifemax <strong>não têm acesso</strong> à sua agenda nem aos agendamentos feitos pela Dora.</li></ul></div>
+
+<div class="c"><h3><span class="num">5</span>Pacientes que faltam</h3>
+<p>Agendar pela Dora não garante que o paciente vai comparecer. A Lifemax <strong>não se responsabiliza</strong> por faltas, desistências ou ausências, nem por compensação financeira nesses casos.</p></div>
+
+<div class="c dest"><h3><span class="num">6</span>Cancelamentos de horas</h3>
+<ul><li>Quem usa a Dora pode cancelar, <strong>no máximo, {{ limite }} reservas por mês</strong>.</li>
+<li>A partir do <strong>{{ limite + 1 }}º cancelamento no mesmo mês</strong>, a hora cancelada é <strong>perdida, sem reembolso</strong> nem crédito de horas.</li>
+<li>Continua valendo a regra geral: cancelar com <strong>menos de 12 horas</strong> de antecedência também <strong>não dá reembolso</strong>.</li></ul>
+{% if situacao %}<p><strong>Neste mês você já usou {{ situacao.usados }} de {{ situacao.limite }} cancelamentos.</strong></p>{% endif %}</div>
+
+<div class="linha">
+  {% if dora.aceito %}<a class="btn" href="{{ url_for('medico_painel.dora_termo_aceito') }}">Ver o termo que aceitei</a>{% endif %}
+  <a class="btn sec" href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Voltar para Meus dados</a>
+</div>
+</div></body></html>

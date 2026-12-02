@@ -1,0 +1,18 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Termo de adesão da Dora — Lifemax</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any"><link rel="stylesheet" href="/static/css/base-mobile.css">
+<style>:root{--teal:#0EA5A0;--navy:#0B3A57;--mint:#D8F1EF;--line:#E1EAEE}
+body{margin:0;background:#F5F8F9;font-family:Manrope,Inter,Arial,sans-serif;color:#10222E}.w{max-width:820px;margin:auto;padding:18px 16px 60px}
+a.v{color:var(--navy);font-weight:800;text-decoration:none}
+.doc{background:#fff;border:1px solid var(--line);border-radius:18px;padding:22px 24px;box-shadow:0 4px 14px rgba(10,50,80,.05)}
+.sel{background:var(--mint);color:var(--navy);border-radius:12px;padding:10px 14px;font-size:14px;font-weight:700;margin:10px 0 14px}
+.tm-h1{font-size:20px;color:var(--navy);margin:0 0 4px}.tm-h2{font-weight:800;color:#0C8B87;margin-bottom:12px}
+.tm-sec{font-size:16px;color:var(--navy);margin:18px 0 6px}.tm-p{font-size:14.5px;line-height:1.55;margin:6px 0}.tm-ul{margin:6px 0 6px 18px;padding:0}.tm-ul li{font-size:14.5px;line-height:1.55}
+.tm-ass{font-size:14.5px;font-weight:700;margin:4px 0}
+.btn{display:inline-flex;align-items:center;justify-content:center;height:46px;padding:0 20px;border-radius:12px;border:0;background:var(--teal);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer;text-decoration:none}
+@media print{.nao-imprimir{display:none}body{background:#fff}.doc{border:0;box-shadow:none}}</style></head><body><div class="w">
+<p class="nao-imprimir"><a class="v" href="{{ voltar }}">← Voltar</a></p>
+<div class="sel">✅ Termo aceito em {{ aceito_em }} · versão {{ versao }}{{ titulo_extra }}</div>
+<div class="doc">{% include '_dora_termo_blocos.html' %}</div>
+<p class="nao-imprimir" style="margin-top:14px"><button class="btn" onclick="window.print()">🖨 Imprimir / salvar em PDF</button></p>
+</div></body></html>

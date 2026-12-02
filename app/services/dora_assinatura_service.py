@@ -1,5 +1,7 @@
 """
-ASSINATURA DA DORA (v131, pedido do Paulo em 30/11/2026): R$ 49/mês via Asaas (cartão recorrente ou Pix mensal).
+v139 (02/12/2026): A DORA É GRATUITA. O médico aceita o Termo de Adesão (dora_contrato_service) e pronto: não há mais cobrança,
+assinatura nem prazo pago. O código de pagamento abaixo (Asaas) ficou só como histórico/inofensivo: nenhuma tela chama mais.
+(Texto antigo, v131:) ASSINATURA DA DORA (v131, pedido do Paulo em 30/11/2026): R$ 49/mês via Asaas (cartão recorrente ou Pix mensal).
 A Dora só agenda para o médico enquanto houver pagamento em dia (sem cortesia), com a Dora liberada pelo
 admin, ativada pelo médico e o cadastro apto (especialidade + forma de atendimento). Sem tolerância: passou o último dia
 coberto, ela deixa de agendar e de citar o nome do médico.
@@ -51,8 +53,8 @@ CAMPOS_DORA = {"especialidade": ["especialidade"], "forma de atendimento (convê
 
 
 def dora_contratada(m: dict) -> bool:
-    """Já contratou (assinatura criada/paga) ou está ON: a partir daí o médico é avisado do que falta no cadastro."""
-    return bool(m and (m.get("dora_liberada") or m.get("dora_assinatura_id") or m.get("dora_pago_ate")))
+    """v139: aceitou o Termo da Dora. A partir daí o médico é avisado do que falta no cadastro (Meus dados pisca)."""
+    return bool(m and m.get("dora_contrato_aceito_em"))
 
 
 def pendencias_dora(m: dict) -> list[dict]:
@@ -64,10 +66,9 @@ def pendencias_dora(m: dict) -> list[dict]:
 
 
 def dora_pode_agendar(m: dict) -> bool:
-    """v132: o "Dora ON" é o interruptor. Pagamento liga sozinho, vencimento desliga sozinho (expirar_vencidas) e o admin
-    liga/desliga à mão a qualquer momento, com ou sem pagamento. v134: o ÚNICO pré-requisito é o pagamento (ON); cadastro
-    incompleto (especialidade, forma de atendimento, valor) NÃO bloqueia: o médico é avisado e os campos ficam em vermelho."""
-    return bool(m and m.get("dora_liberada") and m.get("dora_ativa") and m.get("autorizado") is not False)
+    """v139: o "Dora ON" é o interruptor (o admin liga/desliga à mão) e o médico precisa ter ACEITO O TERMO da Dora
+    (sem cobrança). Cadastro incompleto NÃO bloqueia: o médico é avisado e os campos ficam em vermelho."""
+    return bool(m and m.get("dora_contrato_aceito_em") and m.get("dora_liberada") and m.get("dora_ativa") and m.get("autorizado") is not False)
 
 
 def _adicionar_mes(d: date) -> date:
@@ -117,8 +118,6 @@ def registrar_pagamento(pagamento: dict, estornado: bool = False) -> bool:
     if ate and ate >= _hoje():
         if novo:  # pagou: Dora ON (e o médico já fica com a caixa "permitir" marcada; ele pode desmarcar)
             c.table("medicos").update({"dora_liberada": True, "dora_ativa": True}).eq("id", m["id"]).execute()
-    else:
-        expirar_vencidas(forcar=True)
     if novo and m.get("email"):
         try:
             from app.services import email_service
@@ -219,7 +218,5 @@ def sincronizar(m: dict) -> bool:
 
 
 def resumo_para_painel(m: dict) -> dict:
-    ate = _d(m.get("dora_pago_ate"))
-    return {"preco": Config.DORA_PRECO_MENSAL, "cortesia": False, "ativa_paga": acesso_pago(m),
-            "pago_ate": ate.strftime("%d/%m/%Y") if ate else None, "status": m.get("dora_assinatura_status"),
-            "forma": m.get("dora_assinatura_forma"), "faltando": [x["rotulo"] for x in pendencias_dora(m)], "liberada": bool(m.get("dora_liberada"))}
+    from app.services import dora_contrato_service as ct
+    return {**ct.resumo(m), "faltando": [x["rotulo"] for x in pendencias_dora(m)], "liberada": bool(m.get("dora_liberada"))}

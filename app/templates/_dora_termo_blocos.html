@@ -1,0 +1,12 @@
+{# v139: renderiza os blocos do Termo da Dora (lista de {t, x}) #}
+{% set ns = namespace(lista=false) %}
+{% for b in blocos %}
+  {% if b.t == 'li' %}{% if not ns.lista %}<ul class="tm-ul">{% set ns.lista = true %}{% endif %}<li>{{ b.x }}</li>
+  {% else %}{% if ns.lista %}</ul>{% set ns.lista = false %}{% endif %}
+    {% if b.t == 'h1' %}<h1 class="tm-h1">{{ b.x }}</h1>
+    {% elif b.t == 'h2' %}<div class="tm-h2">{{ b.x }}</div>
+    {% elif b.t == 'sec' %}<h3 class="tm-sec">{{ b.x }}</h3>
+    {% elif b.t == 'ass' %}<div class="tm-ass">{{ b.x }}</div>
+    {% else %}<p class="tm-p">{{ b.x }}</p>{% endif %}
+  {% endif %}
+{% endfor %}{% if ns.lista %}</ul>{% endif %}

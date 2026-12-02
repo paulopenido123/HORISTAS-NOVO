@@ -242,6 +242,8 @@ def pagina_dados_pessoais():
                             lana_liberada=bool(medico.get("lana_liberada")) and Config.LANA_HABILITADA,
                             dora_liberada=bool(medico.get("dora_liberada")), dora_ativa=bool(medico.get("dora_ativa")),
                             dora=_dora_resumo(medico),
+                            termo_blocos=(None if medico.get("dora_contrato_aceito_em") else __import__("app.services.dora_contrato_service", fromlist=["x"]).blocos(
+                                __import__("app.services.dora_contrato_service", fromlist=["x"]).montar_texto(medico))),
                             dora_campos_vermelhos=[i for x in __import__("app.services.dora_assinatura_service", fromlist=["x"]).pendencias_dora(medico) for i in x["campos"]])
 
 
@@ -405,50 +407,90 @@ def cancelar_consulta_dora(consulta_id):
 
 
 def _dora_resumo(medico: dict):
-    try:
-        from app.services import dora_assinatura_service as _a0
-        _a0.expirar_vencidas()
-    except Exception:
-        pass
     from app.services import dora_assinatura_service as ass
     return ass.resumo_para_painel(medico)
 
 
-@medico_painel_bp.route("/api/perfil/dora-assinar", methods=["POST"])
+@medico_painel_bp.route("/api/perfil/dora-contrato/senha", methods=["POST"])
 @requer_login_medico
-def dora_assinar():
-    """v131: assinatura mensal da Dora (R$ 49) -- cartão recorrente ou Pix mensal, pelo Asaas."""
-    from app.services import dora_assinatura_service as ass
+@limiter.limit("20 per hour")
+def dora_contrato_gerar_senha():
+    """v139: gera a senha INDIVIDUAL do termo da Dora (aparece uma vez na tela do médico; no banco fica só o hash)."""
+    from app.services import dora_contrato_service as ct
     m = db.get_medico_by_id(medico_logado_id())
     try:
-        return jsonify(ass.assinar(m, (request.get_json(force=True) or {}).get("forma", "")))
-    except ass.AssinaturaErro as e:
+        return jsonify(ct.gerar_senha(m))
+    except ct.ContratoErro as e:
         return jsonify({"erro": e.msg}), e.status
 
 
-@medico_painel_bp.route("/api/perfil/dora-cancelar-assinatura", methods=["POST"])
+@medico_painel_bp.route("/api/perfil/dora-contrato/aceitar", methods=["POST"])
 @requer_login_medico
-def dora_cancelar_assinatura():
-    from app.services import dora_assinatura_service as ass
+@limiter.limit("30 per hour")
+def dora_contrato_aceitar():
+    """v139: o médico cola a senha do termo e clica "Iniciar o uso da Dora": grava o aceite (texto, data/hora, IP) e liga a Dora."""
+    from app.services import dora_contrato_service as ct
     m = db.get_medico_by_id(medico_logado_id())
+    senha = (request.get_json(force=True, silent=True) or {}).get("senha", "")
+    ip = (request.headers.get("X-Forwarded-For") or request.remote_addr or "").split(",")[0].strip()
     try:
-        ass.cancelar(m)
-    except ass.AssinaturaErro as e:
+        r = ct.aceitar(m, senha, ip, request.headers.get("User-Agent", ""))
+    except ct.ContratoErro as e:
         return jsonify({"erro": e.msg}), e.status
-    return jsonify({"resultado": "Renovação cancelada. A Dora continua ativa até o último dia já pago."})
+    return jsonify({"resultado": "Pronto! A Dora já pode agendar na sua agenda.", **r})
 
 
-@medico_painel_bp.route("/api/perfil/dora-atualizar", methods=["POST"])
+@medico_painel_bp.route("/painel/dora-manual")
 @requer_login_medico
-def dora_atualizar_pagamento():
-    """Plano B do webhook: o médico clica 'Já paguei' e o sistema confere no Asaas."""
-    from app.services import dora_assinatura_service as ass
-    m = db.get_medico_by_id(medico_logado_id())
+def dora_manual():
+    """v139: manual da Dora (termos e condições resumidos para o dia a dia)."""
+    from app.services import dora_contrato_service as ct
+    medico = db.get_medico_by_id(medico_logado_id())
+    return render_template("dora_manual.html", medico=medico, limite=ct.LIMITE_CANCELAMENTOS_MES, situacao=ct.situacao_cancelamentos(medico),
+                           dora=ct.resumo(medico))
+
+
+@medico_painel_bp.route("/painel/dora-termo")
+@requer_login_medico
+def dora_termo_aceito():
+    """v139: o termo que o médico aceitou, com data/hora do aceite."""
+    from flask import abort
+    from app.services import dora_contrato_service as ct
+    medico = db.get_medico_by_id(medico_logado_id())
+    c = ct.contrato_aceito(medico["id"])
+    if not c:
+        abort(404)
+    return render_template("dora_termo.html", blocos=ct.blocos(c["texto"]), aceito_em=ct.resumo(medico)["aceito_em"], versao=c.get("versao"),
+                           voltar=url_for("medico_painel.pagina_dados_pessoais"), titulo_extra="")
+
+
+@medico_painel_bp.route("/painel/dora-horarios")
+@requer_login_medico
+@requer_termo_aceito
+def pagina_dora_horarios():
+    """v139: o médico confere/atualiza quais janelas das suas reservas já têm paciente (a Dora só oferece as demais)."""
+    from flask import abort
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_contrato_aceito_em"):
+        abort(404)
+    return render_template("dora_horarios.html", medico=medico, reservas=ag.reservas_futuras_com_janelas(medico["id"]))
+
+
+@medico_painel_bp.route("/api/dora-horarios/<reserva_id>", methods=["GET", "POST"])
+@requer_login_medico
+def api_dora_horarios(reserva_id):
+    from app.services import agenda_horista_service as ag
+    medico = db.get_medico_by_id(medico_logado_id())
+    if not medico.get("dora_contrato_aceito_em"):
+        return jsonify({"erro": "Disponível só para quem usa a Dora."}), 403
     try:
-        achou = ass.sincronizar(m)
-    except Exception as e:
-        return jsonify({"erro": f"Não consegui conferir agora: {e}"}), 502
-    return jsonify({"resultado": "Pagamento confirmado." if achou else "Ainda não vi o pagamento. Se acabou de pagar, aguarde alguns minutos."})
+        if request.method == "POST":
+            return jsonify({**ag.salvar_ocupadas(medico["id"], reserva_id, (request.get_json(force=True, silent=True) or {}).get("ocupadas") or []),
+                            "resultado": "Horários salvos."})
+        return jsonify(ag.janelas_da_reserva(medico["id"], reserva_id))
+    except ag.AgendaErro as e:
+        return jsonify({"erro": e.msg}), e.status
 
 
 @medico_painel_bp.route("/api/perfil/dora", methods=["POST"])

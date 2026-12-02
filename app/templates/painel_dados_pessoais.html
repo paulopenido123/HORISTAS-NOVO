@@ -83,10 +83,20 @@
   .dora-status.ok{background:#E3F6E5;color:#12351C}.dora-status.esp{background:#FFF4E5;color:#7A4B00}.dora-status.no{background:#FDECEA;color:#8A1F17}
   .dora-pendente{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 12px;font-size:13px;margin-top:12px}
   .dora-botoes{display:flex;gap:12px;flex-wrap:wrap}
-  .dora-b{flex:1;min-width:190px;display:flex;align-items:center;gap:12px;padding:14px 16px;border:0;border-radius:14px;color:#fff;cursor:pointer;text-align:left;font-family:var(--display);box-shadow:0 5px 12px rgba(0,0,0,.16)}
-  .dora-b .i{font-size:26px;width:40px;text-align:center}.dora-b b{display:block;font-size:17px}.dora-b small{display:block;font-size:13px;opacity:.92;font-weight:400}
-  .dora-b.cartao{background:linear-gradient(180deg,#12936F,#0A6B58)}.dora-b.pix{background:linear-gradient(180deg,#34C25A,#169A3F)}.dora-b.conf{background:linear-gradient(180deg,#14A9A3,#0B7C86)}
-  .dora-cancelar{margin-top:12px;display:inline-flex;gap:8px;align-items:center;padding:12px 20px;border:1.5px solid #AEBBC5;border-radius:14px;background:#fff;color:#102A43;font-weight:700;font-size:16px;cursor:pointer;font-family:var(--display)}
+  /* v139: Dora grátis -- botões do cartão todos do mesmo tamanho, cores do site */
+  .dora-intro{background:#D8F1EF;color:#0B3A57;border-radius:12px;padding:12px 14px;font-size:14px;line-height:1.5;margin-bottom:14px}
+  .dora-b2{flex:1 1 220px;display:inline-flex;align-items:center;justify-content:center;gap:8px;height:52px;padding:0 14px;border-radius:12px;font-family:var(--display);font-weight:800;font-size:15px;cursor:pointer;text-decoration:none;box-sizing:border-box;text-align:center;line-height:1.15}
+  .dora-b2.prim{background:#0EA5A0;border:1.5px solid #0EA5A0;color:#fff}.dora-b2.prim:hover{background:#0C8B87}.dora-b2.prim:disabled{background:#B9CDD3;border-color:#B9CDD3;cursor:not-allowed}
+  .dora-b2.sec{background:#fff;border:1.5px solid #0B3A57;color:#0B3A57}.dora-b2.sec:hover{background:#D8F1EF}
+  .tm-box{background:#fff;border-radius:16px;padding:18px;max-width:640px;width:100%;max-height:94vh;overflow:auto;box-shadow:0 20px 60px rgba(14,42,59,.35)}
+  .tm-dica{font-size:13px;color:#55707C;margin:0 0 8px}
+  .tm-scroll{border:1px solid #E1EAEE;border-radius:12px;padding:12px 14px;height:46vh;overflow:auto;background:#FBFDFD;margin-bottom:12px}
+  .tm-h1{font-size:16px;color:#0B3A57;margin:0 0 4px}.tm-h2{font-weight:800;color:#0C8B87;margin-bottom:8px}.tm-sec{font-size:14.5px;color:#0B3A57;margin:14px 0 4px}
+  .tm-p,.tm-ul li{font-size:13.5px;line-height:1.5;margin:5px 0}.tm-ul{margin:5px 0 5px 18px;padding:0}.tm-ass{font-size:13.5px;font-weight:700;margin:3px 0}
+  .tm-full{width:100%;flex:none}
+  .tm-senha-box{background:#D8F1EF;border-radius:12px;padding:12px}.tm-lbl{font-size:13.5px;font-weight:700;color:#0B3A57}
+  .tm-linha{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.tm-linha input{flex:1 1 180px;font-size:22px;font-weight:800;letter-spacing:2px;text-align:center;font-family:monospace;background:#fff;border:1.5px solid #0EA5A0;border-radius:10px;padding:8px}
+  .tm-linha .dora-b2{flex:1 1 150px}
   .dora-hr{border:0;border-top:1px solid #E3ECF0;margin:16px 0}
   .dora-check{display:flex!important;gap:12px;align-items:flex-start;text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-size:14px!important;color:#243B53!important;margin:0!important}
   .dora-check input{width:22px;height:22px;margin-top:2px;accent-color:#1F6FEB;flex:none}
@@ -225,6 +235,7 @@
         <div>
           <label for="tempo_consulta">Tempo médio de consulta</label>
           <input type="text" id="tempo_consulta" name="tempo_consulta" value="{{ medico.tempo_consulta or '' }}" placeholder="ex: 30 minutos">
+          {% if dora.aceito %}<div style="font-size:12px;color:var(--ink-muted);margin-top:4px">A Dora usa este tempo para dividir as suas horas em consultas. Em branco, ela considera 30 minutos (2 consultas por hora).</div>{% endif %}
         </div>
       </div>
 
@@ -279,7 +290,7 @@
   <div class="card" id="card-lana">
     <div class="wa-topo"><div class="wa-ic"><span style="font-size:25px;line-height:1">💬</span></div>
       <div class="wa-t"><h2>Assistentes de WhatsApp</h2><div class="wa-s">Gerencie, ative e renove seus assistentes virtuais</div></div>
-      <div class="wa-badge {{ 'on' if dora_liberada else 'off' }}">{{ '✔ Serviço Ativo' if dora_liberada else '● Serviço Inativo' }}</div></div>
+      <div class="wa-badge {{ 'on' if (dora.aceito and dora_liberada and dora_ativa) else 'off' }}">{{ '✔ Serviço Ativo' if (dora.aceito and dora_liberada and dora_ativa) else '● Serviço Inativo' }}</div></div>
     {% if lana_liberada %}
     <h3 style="font-size:15px;margin:6px 0">Lana — alugar consultórios pelo WhatsApp</h3>
     <p style="font-size:13px;color:var(--ink-muted);margin-bottom:12px">
@@ -299,37 +310,60 @@
     {% endif %}
     {% if true %}
     <div class="dora-card">
+      <div class="dora-intro">A LifeMax está disponibilizando gratuitamente, por tempo indefinido, a Dora, sua secretária virtual para agendamento de consultas online. Permita aos seus pacientes que agendem sua consulta online <strong>sem nenhum custo para você</strong>.</div>
       <div class="dora-topo">
         <div class="dora-avatar"><img src="{{ url_for('static', filename='images/dora.png') }}" alt="Dora" onerror="this.remove()"><span>D</span></div>
         <div class="dora-corpo">
           <div class="dora-titulo"><span class="dora-ic">📅</span><h3>Dora <small>—</small> agenda dos seus pacientes</h3></div>
           <p>A Dora é a secretária virtual da Lifemax no WhatsApp: agenda, remarca e cancela consultas dos pacientes que pedirem o seu nome, dentro das horas de consultório que você reservou.
-            Ela passa a agendar assim que a assinatura é paga, e para quando o prazo pago acaba. Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
+            Ela nunca cita o seu nome a quem pede só uma especialidade.</p>
         </div>
-        <div class="dora-preco"><div class="peq">Assinatura mensal</div><div class="val">R$ {{ '%.2f'|format(dora.preco)|replace('.', ',') }}</div><div class="peq">por mês</div></div>
+        <div class="dora-preco"><div class="peq">Valor</div><div class="val">Grátis</div><div class="peq">sem mensalidade</div></div>
       </div>
-      {% if dora.faltando %}<div class="dora-pendente">Falta preencher (campos em vermelho acima) e salvar: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor.</div>{% endif %}
-      <div class="dora-status {{ 'ok' if dora.ativa_paga else ('esp' if dora.status == 'aguardando' else 'no') }}">
-        {% if dora.ativa_paga %}📅✅ <span><strong>Assinatura em dia</strong> — a Dora agenda para você até <strong>{{ dora.pago_ate }}</strong>.{% if dora.status == 'cancelada' %} (renovação cancelada){% endif %}</span>
-        {% elif dora.status == 'aguardando' %}⏳ <span><strong>Aguardando o pagamento</strong> da primeira cobrança.</span>
-        {% else %}⚠️ <span><strong>Assinatura não ativa</strong>{% if dora.pago_ate %} (venceu em {{ dora.pago_ate }}){% endif %}: a Dora agenda só depois do pagamento.</span>{% endif %}
-      </div>
+      {% if dora.aceito and dora.faltando %}<div class="dora-pendente">Falta preencher (campos em vermelho acima) e salvar: <strong>{{ dora.faltando|join('; ') }}</strong>. A Dora informa ao paciente a sua especialidade, convênios, formas de pagamento e valor. Isso não impede a Dora de agendar.</div>{% endif %}
+      {% if dora.aceito %}
+      <div class="dora-status ok">📅✅ <span><strong>Você aceitou o termo e usa a Dora</strong> desde {{ dora.aceito_em }}.{% if not dora_liberada %} <strong>Atenção:</strong> a Dora está desligada pela Lifemax no momento.{% endif %}</span></div>
+      {% else %}
+      <div class="dora-status no">⚠️ <span><strong>Você ainda não usa a Dora.</strong> Clique no botão abaixo, leia e aceite o termo para começar.</span></div>
+      {% endif %}
       <div class="dora-botoes">
-        <button type="button" class="dora-b cartao" onclick="assinarDora('cartao')"><span class="i">💳</span><span><b>Assinar no cartão</b><small>Cobra todo mês sozinho</small></span></button>
-        <button type="button" class="dora-b pix" onclick="assinarDora('pix')"><span class="i">◆</span><span><b>Assinar no Pix</b><small>Um Pix por mês</small></span></button>
-        {% if dora.status in ('aguardando','ativa') %}<button type="button" class="dora-b conf" onclick="atualizarDora()"><span class="i">✔</span><span><b>Já paguei – confirmar</b></span></button>{% endif %}
+        {% if not dora.aceito %}<button type="button" class="dora-b2 prim" onclick="abrirTermoDora()">✅ Eu desejo utilizar a Dora</button>
+        {% else %}<a class="dora-b2 prim" href="{{ url_for('medico_painel.pagina_dora_horarios') }}">👥 Horários com paciente</a>
+        <a class="dora-b2 sec" href="{{ url_for('medico_painel.dora_termo_aceito') }}">📄 Ver o termo aceito</a>{% endif %}
+        <a class="dora-b2 sec" href="{{ url_for('medico_painel.dora_manual') }}">📖 Manual da Dora</a>
       </div>
-      {% if dora.status in ('aguardando','ativa') %}<button type="button" class="dora-cancelar" onclick="cancelarDora()"><span>⊗</span> Cancelar renovação</button>{% endif %}
+      {% if dora.aceito %}
       <hr class="dora-hr">
       <label class="dora-check"><input type="checkbox" id="dora-ativa" {{ 'checked' if dora_ativa }}>
         <span><strong>Permitir que a Dora agende, remarque e cancele consultas na minha agenda.</strong> Você recebe um e-mail e um aviso em vermelho no painel a cada agendamento. Desmarcado, ela não agenda nada para você.</span></label>
       {% if dora_liberada and dora_ativa %}<div class="dora-liberada">✅ Dora liberada para <strong>agendar na sua agenda.</strong></div>{% endif %}
+      {% endif %}
       <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
     </div>
     {% endif %}
   </div>
   {% endif %}
 </div>
+
+{% if dora is defined and not dora.aceito and termo_blocos %}
+<div class="modal-overlay" id="modal-termo" style="align-items:center;justify-content:center;padding:14px">
+  <div class="tm-box">
+    <h2 style="margin:0 0 4px;font-size:19px">Termo de adesão da Dora</h2>
+    <p class="tm-dica" id="tm-dica">Leia o termo até o final. Ao chegar no fim, o botão da senha será liberado.</p>
+    <div class="tm-scroll" id="tm-scroll">{% set blocos = termo_blocos %}{% include '_dora_termo_blocos.html' %}</div>
+    <div id="tm-passo1"><button type="button" class="dora-b2 prim tm-full" id="tm-btn-senha" disabled onclick="gerarSenhaDora()">🔑 Gerar a senha do termo</button></div>
+    <div id="tm-passo2" style="display:none">
+      <div class="tm-senha-box"><div class="tm-lbl">Copie essa senha dentro do sistema:</div>
+        <div class="tm-linha"><input type="text" id="tm-senha" readonly><button type="button" class="dora-b2 sec" id="tm-copiar" onclick="copiarSenhaDora()">📋 Copiar</button></div></div>
+      <label class="tm-lbl" for="tm-cole" style="display:block;margin:12px 0 4px;text-transform:none;letter-spacing:0">Cole a senha aqui:</label>
+      <input type="text" id="tm-cole" autocomplete="off" autocapitalize="characters" placeholder="Cole a senha copiada" style="width:100%">
+      <button type="button" class="dora-b2 prim tm-full" id="tm-btn-iniciar" style="margin-top:10px" onclick="iniciarDora()">▶ Iniciar o uso da Dora</button>
+    </div>
+    <div id="tm-msg" style="font-size:13px;margin-top:8px;min-height:18px"></div>
+    <button type="button" class="dora-b2 sec tm-full" style="margin-top:6px" onclick="fecharTermoDora()">Fechar</button>
+  </div>
+</div>
+{% endif %}
 
 <div class="modal-overlay" id="modal-parabens">
   <div class="modal-parabens">
@@ -595,13 +629,23 @@ var _bl = document.getElementById('btn-lana'); if (_bl) _bl.addEventListener('cl
     else { msg.style.color = '#B33'; msg.textContent = j.erro || 'Não foi possível salvar.'; }
   } catch (e) { msg.style.color = '#B33'; msg.textContent = 'Falha de conexão. Tente de novo.'; }
 });
-async function _postDora(url, corpo){ const msg=document.getElementById('dora-msg'); msg.style.color='#555'; msg.textContent='Aguarde...';
+async function _postDora(url, corpo, alvo){ const msg=document.getElementById(alvo||'dora-msg'); msg.style.color='#555'; msg.textContent='Aguarde...';
   try { const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo||{})}); const j=await r.json();
-    if(!r.ok){ msg.style.color='#B33'; msg.textContent=j.erro||'Erro'; return null; } return j;
+    if(!r.ok){ msg.style.color='#B33'; msg.textContent=j.erro||'Erro'; return null; } msg.textContent=''; return j;
   } catch(e){ msg.style.color='#B33'; msg.textContent='Falha de conexão.'; return null; } }
-async function assinarDora(forma){ const j=await _postDora('/api/perfil/dora-assinar',{forma}); if(j&&j.invoice_url){ window.open(j.invoice_url,'_blank'); document.getElementById('dora-msg').style.color='#0B7B45'; document.getElementById('dora-msg').textContent='Abrimos a página segura do Asaas para o pagamento. Depois de pagar, clique em "Já paguei — conferir".'; } }
-async function atualizarDora(){ const j=await _postDora('/api/perfil/dora-atualizar'); if(j){ document.getElementById('dora-msg').style.color='#0B7B45'; document.getElementById('dora-msg').textContent=j.resultado; setTimeout(()=>location.reload(),1500);} }
-async function cancelarDora(){ if(!confirm('Cancelar a renovação da Dora? Ela continua até o último dia já pago.')) return; const j=await _postDora('/api/perfil/dora-cancelar-assinatura'); if(j){ alert(j.resultado); location.reload(); } }
+function abrirTermoDora(){ var m=document.getElementById('modal-termo'); if(!m) return; m.classList.add('aberto'); m.style.display='flex'; _checarFimTermo(); }
+function fecharTermoDora(){ var m=document.getElementById('modal-termo'); if(m){ m.classList.remove('aberto'); m.style.display='none'; } }
+function _checarFimTermo(){ var sc=document.getElementById('tm-scroll'); var b=document.getElementById('tm-btn-senha'); if(!sc||!b||!b.disabled) return;
+  if(sc.scrollTop+sc.clientHeight>=sc.scrollHeight-8){ b.disabled=false; document.getElementById('tm-dica').textContent='Você chegou ao final do termo. Clique em “Gerar a senha do termo”.'; } }
+var _tmSc=document.getElementById('tm-scroll'); if(_tmSc) _tmSc.addEventListener('scroll',_checarFimTermo);
+async function gerarSenhaDora(){ const j=await _postDora('/api/perfil/dora-contrato/senha',{},'tm-msg'); if(!j) return;
+  document.getElementById('tm-senha').value=j.senha; document.getElementById('tm-passo1').style.display='none'; document.getElementById('tm-passo2').style.display='block';
+  document.getElementById('tm-dica').textContent='Copie a senha (botão “Copiar”) e cole no campo abaixo para confirmar o aceite.'; }
+async function copiarSenhaDora(){ var i=document.getElementById('tm-senha'); var ok=false;
+  try{ await navigator.clipboard.writeText(i.value); ok=true; }catch(e){ try{ i.select(); ok=document.execCommand('copy'); }catch(e2){} }
+  var msg=document.getElementById('tm-msg'); msg.style.color=ok?'#0B7B45':'#B33'; msg.textContent=ok?'✅ Senha copiada. Agora cole no campo abaixo.':'Não consegui copiar sozinho: selecione a senha e copie.'; }
+async function iniciarDora(){ const senha=document.getElementById('tm-cole').value; if(!senha.trim()){ var m=document.getElementById('tm-msg'); m.style.color='#B33'; m.textContent='Cole a senha no campo.'; return; }
+  const j=await _postDora('/api/perfil/dora-contrato/aceitar',{senha},'tm-msg'); if(j){ var m2=document.getElementById('tm-msg'); m2.style.color='#0B7B45'; m2.textContent='✅ '+j.resultado; setTimeout(()=>location.reload(),1200); } }
 var _da = document.getElementById('dora-ativa'); if (_da) _da.addEventListener('change', async function () {
   const msg = document.getElementById('dora-msg');
   try { const r = await fetch('/api/perfil/dora', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ativa: _da.checked})});

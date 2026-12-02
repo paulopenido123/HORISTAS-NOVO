@@ -554,7 +554,23 @@ def _efetivar_cancelamento(reserva: dict, cancelado_por_admin: bool, reembolsar:
     agora = datetime.utcnow() - timedelta(hours=3)
     dentro_de_12h = inicio_dt is not None and (inicio_dt - agora) < timedelta(hours=HORAS_MINIMAS_PARA_REEMBOLSO)
 
+    # v139: quem usa a Dora (aceitou o termo) pode cancelar até 8 reservas por mês; do 9º em diante a hora é perdida (sem reembolso).
+    perdeu_limite_dora, situacao_dora = False, None
+    if not cancelado_por_admin:
+        try:
+            from app.services import dora_contrato_service as _ct
+            _med = db.get_medico_by_id(medico_id) or {}
+            situacao_dora = _ct.situacao_cancelamentos(_med)
+            perdeu_limite_dora = bool(situacao_dora and situacao_dora["usados"] >= situacao_dora["limite"])
+        except Exception as e:
+            print(f"[reserva] limite de cancelamentos da Dora não conferido: {e}", flush=True)
+
     db.marcar_reserva_cancelada(reserva_id, cancelado_por_admin=cancelado_por_admin)
+    try:  # v139: horários marcados como "já tenho paciente" nessa reserva deixam de valer
+        from app.services import agenda_horista_service as _ag
+        _ag.liberar_slots_da_reserva(reserva)
+    except Exception as e:
+        print(f"[reserva] horários ocupados não liberados: {e}", flush=True)
     try:  # v130: consultas de pacientes dentro dessa reserva caem junto (aviso ao paciente fica pendente p/ a Dora)
         from app.services import agenda_horista_service
         agenda_horista_service.cancelar_por_reserva(reserva_id)
@@ -567,7 +583,7 @@ def _efetivar_cancelamento(reserva: dict, cancelado_por_admin: bool, reembolsar:
 
     # `reembolsar=False`: o admin desmarcou "Reembolsar hora para o médico"
     # (04/11/2026) -- cancela sem devolver o saldo.
-    if reembolsar and not dentro_de_12h:
+    if reembolsar and not dentro_de_12h and not perdeu_limite_dora:
         transacao_original = db.obter_transacao_consumo_da_reserva(reserva_id)
         if transacao_original:
             valor_reembolso = abs(float(transacao_original["valor"]))
@@ -601,6 +617,8 @@ def _efetivar_cancelamento(reserva: dict, cancelado_por_admin: bool, reembolsar:
         "saldo_horas": creditos_db.saldo_em_horas_medico(medico_id),
         "dentro_de_12h": dentro_de_12h,
         "medico_id": medico_id,
+        "perdeu_hora_limite_dora": perdeu_limite_dora,
+        "cancelamentos_dora": ({"usados": situacao_dora["usados"] + 1, "limite": situacao_dora["limite"]} if situacao_dora else None),
     }
 
 

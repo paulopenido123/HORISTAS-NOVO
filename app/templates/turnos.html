@@ -199,6 +199,19 @@
   /* ---- modal com a foto do consultório -- pedido do Paulo em
      11/09/2026: a foto não fica mais sempre visível na página
      principal, só aparece quando o médico clica em "Ver foto" ---- */
+  /* v139: pergunta "tem paciente agendado?" (só para quem usa a Dora) -- mesmas cores do site, botões de mesmo tamanho */
+  .pac-box { background:#fff; border-radius:16px; padding:20px; max-width:460px; width:100%; box-shadow:0 20px 60px rgba(14,42,58,.3); }
+  .pac-box h3 { margin:0 0 6px; font-family:'Manrope',sans-serif; color:#0B3A57; font-size:20px; }
+  .pac-aviso { background:#D8F1EF; color:#0B3A57; border-radius:10px; padding:10px 12px; font-size:13.5px; line-height:1.45; margin:8px 0 12px; }
+  .pac-jan { border:1px solid #E1EAEE; border-radius:12px; padding:10px 12px; margin-bottom:8px; }
+  .pac-jan .hh { font-weight:800; color:#0B3A57; font-size:15px; margin-bottom:8px; }
+  .pac-opcoes { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
+  .pac-op { height:44px; border-radius:10px; border:1.5px solid #BFDCDA; background:#fff; color:#0B3A57; font-family:'Manrope',sans-serif; font-weight:800; font-size:14px; cursor:pointer; }
+  .pac-op.on-sim { background:#0B3A57; border-color:#0B3A57; color:#fff; }
+  .pac-op.on-nao { background:#0EA5A0; border-color:#0EA5A0; color:#fff; }
+  .pac-op:disabled { opacity:.6; cursor:default; }
+  .pac-ok { width:100%; height:48px; margin-top:6px; border:0; border-radius:12px; background:#0EA5A0; color:#fff; font-family:'Manrope',sans-serif; font-weight:800; font-size:16px; cursor:pointer; }
+  .pac-ok:hover { background:#0C8B87; }
   .modal-overlay-foto { display:none; position:fixed; inset:0; background:rgba(14,30,40,0.6); align-items:center; justify-content:center; z-index:300; padding:16px; }
   .modal-overlay-foto.aberto { display:flex; }
   .modal-foto { background:white; border-radius:12px; padding:20px; max-width:520px; width:100%; box-shadow:0 20px 60px rgba(14,42,58,0.3); }
@@ -363,8 +376,56 @@
   </div>
 </div>
 
+<div class="modal-overlay-foto" id="modal-pac">
+  <div class="pac-box">
+    <h3>Tem algum paciente agendado?</h3>
+    <div class="pac-aviso">É importante preencher corretamente os dados da consulta para que a Dora não deixe de agendar em algum horário vago, mas também que não agende em algum horário que já tenha paciente.</div>
+    <div id="pac-lista"></div>
+    <button type="button" class="pac-ok" id="pac-ok" onclick="salvarPacientes()">OK</button>
+  </div>
+</div>
+
 <script>
 const MEDICO_ATUAL_ID = {{ (medico.id if medico else '') | tojson }};
+// v139: preenchido só para quem aceitou o termo da Dora (para os demais é null e nada muda)
+const DORA_CTX = {{ (dora_ctx if dora_ctx else none) | tojson }};
+let _pacReservaId = null;
+async function abrirPerguntaPaciente(reservaId) {
+  if (!DORA_CTX || !reservaId) return;
+  try {
+    const r = await fetch('/api/dora-horarios/' + reservaId);
+    if (!r.ok) return;
+    const info = await r.json();
+    if (!info.janelas || !info.janelas.length) return;
+    _pacReservaId = reservaId;
+    const lista = document.getElementById('pac-lista');
+    lista.innerHTML = info.janelas.map(j => `
+      <div class="pac-jan" data-h="${j.horario}">
+        <div class="hh">${j.horario} às ${j.fim}</div>
+        <div class="pac-opcoes">
+          <button type="button" class="pac-op ${j.ocupada || j.da_dora ? 'on-sim' : ''}" ${j.da_dora ? 'disabled' : ''} onclick="marcarPac(this,'sim')">${j.da_dora ? 'Paciente da Dora' : 'Sim, tenho paciente'}</button>
+          <button type="button" class="pac-op ${j.ocupada || j.da_dora ? '' : 'on-nao'}" ${j.da_dora ? 'disabled' : ''} onclick="marcarPac(this,'nao')">Não, deixar em aberto</button>
+        </div>
+      </div>`).join('');
+    document.getElementById('modal-pac').classList.add('aberto');
+  } catch (e) { /* sem a pergunta, os horários simplesmente ficam em aberto */ }
+}
+function marcarPac(btn, qual) {
+  const caixa = btn.closest('.pac-jan');
+  const [sim, nao] = caixa.querySelectorAll('.pac-op');
+  sim.classList.toggle('on-sim', qual === 'sim');
+  nao.classList.toggle('on-nao', qual === 'nao');
+}
+async function salvarPacientes() {
+  const ocupadas = [...document.querySelectorAll('#pac-lista .pac-jan')].filter(c => c.querySelector('.on-sim')).map(c => c.dataset.h);
+  const btn = document.getElementById('pac-ok');
+  btn.disabled = true;
+  try {
+    await fetch('/api/dora-horarios/' + _pacReservaId, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ocupadas }) });
+  } catch (e) {}
+  btn.disabled = false;
+  document.getElementById('modal-pac').classList.remove('aberto');
+}
 // Horários da noite mudaram de 17:00/18:00/19:00 para 17:30/18:30/19:30
 // -- pedido do Paulo em 21/09/2026: pausa para limpeza das 17:00 às
 // 17:30 (mesma pausa que a agenda dos médicos fixos já tinha), e o
@@ -786,6 +847,7 @@ async function clicarSlotLivre(consultorioId, dataIso, hora) {
     gradeAtual.reservas = gradeAtual.reservas.filter(r => r.id !== idTemp);
     gradeAtual.reservas.push(resultado.reserva);
     renderizarGrade();
+    if (DORA_CTX && resultado.reserva) abrirPerguntaPaciente(resultado.reserva.id);
     clearTimeout(_timerStatus); _timerStatus = setTimeout(() => { if (statusEl.style.color === 'rgb(31, 143, 92)') statusEl.textContent = ''; }, 4000);
   } catch (e) {
     desfazer();
@@ -813,7 +875,12 @@ async function clicarBlocoReservado(reservaId, dataIso, horaInicio, consultorioI
   const avisoSemReembolso = diffHoras < 12
     ? '\n\n⚠️ Faltam menos de 12h para esse horário -- o cancelamento não vai gerar reembolso de horas.'
     : '';
-  if (!confirm(`Cancelar a reserva de ${_formatarDataBR(dataIso)} às ${horaInicio}?${avisoSemReembolso}`)) return;
+  let avisoDora = '';
+  if (DORA_CTX) {
+    avisoDora = `\n\nDora: você já usou ${DORA_CTX.usados} de ${DORA_CTX.limite} cancelamentos neste mês.`;
+    if (DORA_CTX.usados >= DORA_CTX.limite) avisoDora += '\n⚠️ Acima de 8 cancelamentos no mês a hora é perdida, sem reembolso.';
+  }
+  if (!confirm(`Cancelar a reserva de ${_formatarDataBR(dataIso)} às ${horaInicio}?${avisoSemReembolso}${avisoDora}`)) return;
 
   statusEl.textContent = 'Cancelando...';
   statusEl.style.color = '#55707C';
@@ -834,7 +901,12 @@ async function clicarBlocoReservado(reservaId, dataIso, horaInicio, consultorioI
       return;
     }
 
-    if (resultado.reembolsado) {
+    if (DORA_CTX && resultado.cancelamentos_dora) DORA_CTX.usados = resultado.cancelamentos_dora.usados;
+    if (resultado.perdeu_hora_limite_dora) {
+      statusEl.textContent = `Reserva cancelada. Você passou de ${DORA_CTX ? DORA_CTX.limite : 8} cancelamentos neste mês: a hora foi perdida, sem reembolso. Saldo atual: ${resultado.saldo_horas}h.`;
+      statusEl.style.color = '#D65C3F';
+      statusEl.classList.add('erro');
+    } else if (resultado.reembolsado) {
       statusEl.textContent = `Reserva cancelada. ${resultado.horas_reembolsadas}h devolvida(s). Saldo atual: ${resultado.saldo_horas}h.`;
       statusEl.style.color = '#1F8F5C';
       statusEl.classList.remove('erro');

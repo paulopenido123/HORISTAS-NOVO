@@ -246,8 +246,6 @@ def clientes():
     abaixo) pra creditar/debitar saldo manualmente sem precisar mexer
     direto no banco (ex: crédito de teste, cortesia, correção de erro).
     """
-    from app.services import dora_assinatura_service as _ass0
-    _ass0.expirar_vencidas()  # v132: prazo da Dora vencido -> OFF
     busca = (request.args.get('busca') or '').strip().lower()
     lista = db.get_client().table('medicos').select('*').order('nome').execute().data
     if busca:
@@ -284,6 +282,8 @@ def clientes():
     for _m in lista:
         if _m.get('dora_liberada'):
             _f = []
+            if not _m.get('dora_contrato_aceito_em'):
+                _f.append('o médico ainda não aceitou o termo da Dora (Meus dados)')
             if not _m.get('dora_ativa'):
                 _f.append('o médico não marcou "permitir que a Dora agende" em Meus dados')
             _m['dora_falta'] = '; '.join(_f)
@@ -352,7 +352,6 @@ def dora_diagnostico():
     from flask import render_template_string
     from app.services import agenda_horista_service as ag, dora_assinatura_service as ass
     from app.routes import api_dora
-    ass.expirar_vencidas(forcar=True)
     nome = (request.args.get('nome') or '').strip()
     achados = ag.diagnostico_nome(nome) if nome else []
     return render_template_string(_DIAG_HTML, nome=nome, achados=achados, versao=Config.VERSAO_SISTEMA,
@@ -690,6 +689,22 @@ def novo_cliente():
         return redirect(url_for('admin.visualizar_cliente', medico_id=medico['id']))
 
     return render_template('admin_cliente_form.html', medico=None, modo='novo')
+
+
+@admin_bp.route('/clientes/<medico_id>/dora-termo', methods=['GET'])
+@_admin
+def dora_termo_cliente(medico_id):
+    """v139: o termo da Dora que o médico aceitou (texto, data/hora, IP e aparelho do aceite)."""
+    from flask import abort
+    from app.services import dora_contrato_service as ct
+    medico = db.get_medico_by_id(medico_id)
+    c = ct.contrato_aceito(medico_id) if medico else None
+    if not c:
+        abort(404)
+    b = ct.para_brt(c.get('aceito_em'))
+    return render_template('dora_termo.html', blocos=ct.blocos(c['texto']), aceito_em=ct._fmt_data_hora(b) if b else '', versao=c.get('versao'),
+                           voltar=url_for('admin.visualizar_cliente', medico_id=medico_id),
+                           titulo_extra=f" · IP {c.get('aceito_ip') or '—'} · {(c.get('aceito_agente') or '')[:80]}")
 
 
 @admin_bp.route('/clientes/<medico_id>', methods=['GET'])

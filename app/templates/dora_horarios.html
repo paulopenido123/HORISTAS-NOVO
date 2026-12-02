@@ -1,0 +1,35 @@
+<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="csrf-token" content="{{ csrf_token() }}"><title>Horários com paciente — Lifemax</title>
+<link rel="icon" href="/static/favicon.ico" sizes="any"><link rel="stylesheet" href="/static/css/base-mobile.css">
+<style>:root{--teal:#0EA5A0;--teal-dark:#0C8B87;--navy:#0B3A57;--mint:#D8F1EF;--line:#E1EAEE}
+body{margin:0;background:#F5F8F9;font-family:Manrope,Inter,Arial,sans-serif;color:#10222E}.w{max-width:820px;margin:auto;padding:18px 16px 80px}
+a.v{color:var(--navy);font-weight:800;text-decoration:none}.m{color:#55707C;font-size:14px;line-height:1.5}
+.tit{display:flex;align-items:center;gap:12px;margin:10px 0 8px}.tit .ic{width:46px;height:46px;border-radius:14px;background:var(--mint);display:flex;align-items:center;justify-content:center;font-size:24px}.tit h2{margin:0;color:var(--navy);font-size:24px}
+.aviso{background:var(--mint);color:var(--navy);border-radius:12px;padding:10px 14px;font-size:13.5px;line-height:1.45;margin:10px 0 14px}
+.c{background:#fff;border:1px solid var(--line);border-radius:18px;padding:14px 16px;margin-bottom:12px;box-shadow:0 4px 14px rgba(10,50,80,.05)}
+.c h3{margin:0 0 10px;font-size:16px;color:var(--navy)}
+.j{display:grid;grid-template-columns:1fr 1fr;gap:8px;border-top:1px solid var(--line);padding:10px 0}.j:first-of-type{border-top:0}
+.j .hh{grid-column:1/-1;font-weight:800;color:var(--navy)}
+.op{height:44px;width:100%;min-width:0;border-radius:10px;border:1.5px solid #BFDCDA;background:#fff;color:var(--navy);font-family:inherit;font-weight:800;font-size:14px;cursor:pointer}
+.op.sim{background:var(--navy);border-color:var(--navy);color:#fff}.op.nao{background:var(--teal);border-color:var(--teal);color:#fff}.op:disabled{opacity:.6;cursor:default}
+.salvar{height:48px;width:100%;border:0;border-radius:12px;background:var(--teal);color:#fff;font-family:inherit;font-weight:800;font-size:15px;cursor:pointer}.salvar:hover{background:var(--teal-dark)}
+.msg{font-size:13px;margin-top:8px}</style></head><body><div class="w">
+<p><a class="v" href="{{ url_for('medico_painel.painel') }}">← Voltar ao painel</a></p>
+<div class="tit"><span class="ic">👥</span><h2>Horários com paciente</h2></div>
+<p class="m">Marque os horários das suas reservas que <strong>já têm paciente</strong>. A Dora só oferece os que ficam <strong>em aberto</strong>.</p>
+<div class="aviso">É importante preencher corretamente os dados da consulta para que a Dora não deixe de agendar em algum horário vago, mas também que não agende em algum horário que já tenha paciente.</div>
+{% for r in reservas %}
+<div class="c" data-r="{{ r.reserva_id }}"><h3>{{ r.data[8:10] }}/{{ r.data[5:7] }}/{{ r.data[:4] }}{% if r.sala %} · SL {{ r.sala }}{% endif %}</h3>
+  {% for j in r.janelas %}<div class="j" data-h="{{ j.horario }}"><span class="hh">{{ j.horario }} às {{ j.fim }}</span>
+    <button type="button" class="op {{ 'sim' if j.ocupada or j.da_dora }}" {{ 'disabled' if j.da_dora }} onclick="mk(this,'sim')">{{ 'Paciente da Dora' if j.da_dora else 'Sim, tenho paciente' }}</button>
+    <button type="button" class="op {{ 'nao' if not (j.ocupada or j.da_dora) }}" {{ 'disabled' if j.da_dora }} onclick="mk(this,'nao')">Não, deixar em aberto</button></div>{% endfor %}
+  <div style="margin-top:10px"><button type="button" class="salvar" onclick="salvar(this)">Salvar</button><div class="msg"></div></div>
+</div>
+{% else %}<div class="c"><span class="m">Você ainda não tem horas reservadas para os próximos dias.</span></div>{% endfor %}
+</div><script>
+function mk(b,q){const j=b.closest('.j');const [s,n]=j.querySelectorAll('.op');s.classList.toggle('sim',q==='sim');n.classList.toggle('nao',q==='nao');}
+async function salvar(b){const c=b.closest('.c');const oc=[...c.querySelectorAll('.j')].filter(j=>j.querySelector('.op.sim')&&!j.querySelector('.op:disabled')).map(j=>j.dataset.h);
+ const t=document.querySelector('meta[name=csrf-token]').content;const m=c.querySelector('.msg');m.textContent=' Salvando...';
+ try{const r=await fetch('/api/dora-horarios/'+c.dataset.r,{method:'POST',headers:{'X-CSRFToken':t,'Content-Type':'application/json'},body:JSON.stringify({ocupadas:oc})});
+ const j=await r.json();m.style.color=r.ok?'#0B7B45':'#B33';m.textContent=' '+(j.resultado||j.erro||'Erro');}catch(e){m.style.color='#B33';m.textContent=' Erro de conexão.';}}
+</script></body></html>

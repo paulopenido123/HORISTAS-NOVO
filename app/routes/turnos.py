@@ -45,7 +45,15 @@ def pagina_turnos():
         contagem = {u["id"]: sum(1 for c in todos if c.get("unidade_id") == u["id"]) for u in unidades}
         return render_template("turnos_unidades.html", medico=medico, saldo_horas=saldo_horas,
                                unidades=unidades, contagem=contagem)
-    return render_template("turnos.html", medico=medico, saldo_horas=saldo_horas, unidade=unidade)
+    # v139: só quem aceitou o termo da Dora vê a pergunta "tem paciente agendado?" e o aviso do limite de cancelamentos
+    dora_ctx = None
+    if medico and medico.get("dora_contrato_aceito_em"):
+        try:
+            from app.services import dora_contrato_service as _ct, agenda_horista_service as _ag
+            dora_ctx = {**(_ct.situacao_cancelamentos(medico) or {}), "duracao": _ag.duracao_consulta_min(medico)}
+        except Exception as e:
+            print(f"[turnos] contexto da Dora indisponível: {e}", flush=True)
+    return render_template("turnos.html", medico=medico, saldo_horas=saldo_horas, unidade=unidade, dora_ctx=dora_ctx)
 
 
 @turnos_bp.route("/api/turnos/medicos", methods=["GET"])

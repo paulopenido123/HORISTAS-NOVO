@@ -12,13 +12,14 @@ a.v{color:var(--navy);font-weight:800;text-decoration:none}.m{color:#55707C;font
 .pill{display:inline-flex;align-items:center;gap:6px;border-radius:999px;padding:3px 12px;font-size:13px;font-weight:800;margin-left:8px;vertical-align:middle}
 .pill.canc{background:#EEF2F4;color:#55707C;border:1px solid var(--line)}.pill.nv{background:var(--mint);color:var(--teal-dark);border:1px solid var(--teal)}
 .pac{font-size:16px;color:#10222E;margin-top:2px}.loc{font-size:14px;color:#55707C;margin-top:3px}
-.acoes{display:flex;gap:10px;flex-wrap:wrap}.acoes button{padding:11px 18px;border-radius:12px;font-weight:800;font-size:14.5px;cursor:pointer;font-family:inherit}
+.acoes{display:flex;gap:10px;flex-wrap:wrap}.acoes button{height:46px;min-width:170px;padding:0 14px;border-radius:12px;font-weight:800;font-size:14.5px;cursor:pointer;font-family:inherit}
 .b-alt{background:var(--navy);color:#fff;border:0}.b-can{background:#fff;color:var(--coral);border:1.5px solid var(--coral)}
 .aviso{background:#FFF4E5;border:1px solid #F2C27A;color:#7A4B00;border-radius:10px;padding:10px 14px;font-size:13px;margin:10px 0}</style></head><body><div class="w">
 <p><a class="v" href="{{ url_for('medico_painel.painel') }}">← Voltar ao painel</a></p>
 <div class="tit"><span class="ic">🤖</span><h2>Consultas da Dora</h2></div>
 <p class="m">Pacientes que a Dora marcou dentro das horas de consultório que você reservou. Você recebe um e-mail a cada marcação. Se precisar mudar o horário ou cancelar, <strong>ligue para o paciente</strong>: o telefone dele está em cada consulta.</p>
-{% if not medico.dora_liberada %}<div class="aviso">A Dora está <strong>OFF</strong> para você: ela não marca novas consultas. Ela liga sozinha quando a assinatura é paga (<a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}#card-lana">Meus dados</a>).</div>
+{% if not dora.aceito %}<div class="aviso">Para a Dora marcar consultas, aceite o termo de adesão em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a> (é grátis).</div>
+{% elif not medico.dora_liberada %}<div class="aviso">A Dora está <strong>OFF</strong> para você: ela não marca novas consultas. Fale com a Lifemax para reativar.</div>
 {% elif not medico.dora_ativa %}<div class="aviso">A Dora está <strong>desativada</strong> por você: ela não marca novas consultas. Para ativar, marque a opção em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>.</div>
 {% elif dora.faltando %}<div class="aviso">Falta completar em <a href="{{ url_for('medico_painel.pagina_dados_pessoais') }}">Meus dados</a>: {{ dora.faltando|join('; ') }}.</div>{% endif %}
 {% for c in consultas %}

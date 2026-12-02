@@ -81,7 +81,7 @@ def painel():
         dora_pendencias = _ad.pendencias_dora(medico)
     except Exception:
         dora_pendencias = []
-    return render_template("painel_medico.html", dora_pendencias=dora_pendencias, dora_consultas=dora_consultas, dora_por_reserva=dora_por_reserva,
+    return render_template("painel_medico.html", dora_pendencias=dora_pendencias, dora_consultas=dora_consultas, dora_quadro=sorted(dora_consultas, key=lambda c: str(c.get('criado_em') or ''), reverse=True)[:3], dora_por_reserva=dora_por_reserva,
                             enderecos_consultorio=enderecos_consultorio, medico=medico, saldo=saldo, saldo_horas=saldo_horas,
                             transacoes=transacoes, precos=precos,
                             horas_minimas=horas_minimas, preco_minimo=preco_minimo,

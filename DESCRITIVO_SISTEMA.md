@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v137 — Quadro de avisos da Dora no painel do médico + nova aparência da página "Consultas da Dora"
+- **Painel inicial do médico:** o aviso vermelho foi substituído pelo **Quadro de avisos** (logo antes de "Minha agenda"): selo com a quantidade de consultas novas agendadas pela Dora e **só as 3 últimas consultas marcadas** (data, hora, paciente, "Agendada pela Dora", telefone e sala) e **um único botão "Ver todas/alterar"**, que abre a página para ver, alterar horário ou cancelar. Aparece só para quem tem consultas da Dora ou Dora ON; mais nada do painel mudou.
+- **Página Consultas da Dora:** só aparência (cartões com ícone, selo "Nova"/"Cancelada", local com sala e endereço, botões "Alterar horário" e "Cancelar consulta"), usando as cores que o sistema já tem (verde-água, azul-marinho, coral).
+- Sem SQL novo e sem mudança de regra. Testes: teste_v137 (inclui "só 3 no quadro" e "botão único").
+
 ## v136 — Cartão da Dora redesenhado (Meus dados) e botão ON/OFF nas cores padrão
 - **Meus dados → Assistentes de WhatsApp:** novo visual conforme o desenho do Paulo: cabeçalho com ícone e selo "Serviço Ativo/Inativo", cartão da Dora com avatar, preço (R$ 49,00/mês), faixa de situação da assinatura, três botões grandes (cartão, Pix, "Já paguei – confirmar"), "Cancelar renovação" em contorno e a caixa "Permitir que a Dora agende…" com a linha verde "Dora liberada para agendar na sua agenda". Funciona no celular. **Foto da Dora:** hoje aparece um círculo com "D"; para pôr a foto, salvar o arquivo como `app/static/images/dora.png` (aparece sozinho).
 - **Admin → Clientes:** botão "Dora ON/OFF" nas mesmas cores de "Liberar acesso" (verde-água #0EA5A0) e "Bloquear acesso" (vermelho #B33).

@@ -305,6 +305,21 @@
   }
   .btn-comprar-pacote { background: var(--verde); color: #fff; border: 0; border-radius: 7px; padding: 7px 16px; font-family: var(--display); font-weight: 700; font-size: 13px; cursor: pointer; }
   .btn-comprar-pacote:hover { filter: brightness(0.93); }
+  /* v137: quadro de avisos da Dora (só cores que já existem no painel) */
+  .quadro-avisos { border-color: var(--teal); background: linear-gradient(180deg,#F2FBFA,#fff); }
+  .qa-topo { display:flex; align-items:center; gap:12px; flex-wrap:wrap; margin-bottom:12px; }
+  .qa-ic { width:40px; height:40px; border-radius:12px; background:var(--teal); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:20px; }
+  .qa-topo h2 { font-size:21px; color:var(--navy-card); margin:0; flex:1; min-width:140px; }
+  .qa-pill { display:inline-flex; align-items:center; gap:8px; border:1px solid var(--teal); border-radius:999px; padding:6px 14px; font-size:13px; font-weight:700; color:var(--teal-dark); background:#fff; }
+  .qa-pill i { width:10px; height:10px; border-radius:50%; background:var(--card-line); display:inline-block; }
+  .qa-pill.nova i { background:var(--teal); }
+  .qa-item { display:flex; align-items:center; gap:14px; padding:10px 12px; border:1px solid var(--card-line); border-radius:16px; background:#fff; margin-bottom:8px; }
+  .qa-item.nova { border-color:var(--teal); background:var(--mint); }
+  .qa-cal { width:44px; height:44px; border-radius:12px; background:var(--teal); color:#fff; display:inline-flex; align-items:center; justify-content:center; font-size:22px; flex:none; }
+  .qa-t { font-weight:800; font-size:15.5px; color:var(--navy-card); }
+  .qa-s { font-size:13.5px; color:var(--ink-muted); margin-top:2px; }
+  .qa-vazio { font-size:14px; color:var(--ink-muted); padding:6px 2px 12px; }
+  .qa-btn { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:6px; padding:13px 18px; border-radius:999px; background:var(--navy-card); color:#fff; font-weight:800; font-size:15px; text-decoration:none; }
 </style>
 <link rel="manifest" href="/static/manifest.json">
 <meta name="theme-color" content="#0E2A3B">
@@ -413,17 +428,25 @@ if ("serviceWorker" in navigator) {
     <div style="font-size:12.5px;color:#62788A;margin-top:4px">A Dora usa essas informações para dizer ao paciente a sua especialidade, como você atende e o valor da consulta.</div>
   </div>
   {% endif %}
-  {% if dora_consultas %}
-  <div class="painel" id="dora-aviso" style="border:2px solid #D32F2F;background:#FFF5F5;padding:14px 16px;margin-bottom:14px">
-    <div style="color:#C62828;font-weight:800;font-size:15px;margin-bottom:8px">{% set novas = dora_consultas|selectattr('nova')|list %}{% if novas %}🔴 {{ novas|length }} consulta(s) NOVA(S) agendada(s) pela Dora{% else %}📅 Consultas agendadas pela Dora{% endif %}</div>
-    {% for c in dora_consultas[:8] %}
-    <div style="padding:6px 0;border-top:1px solid #F5C6C6;font-size:14px;color:{{ '#C62828' if c.nova else '#102A43' }};{{ 'font-weight:700' if c.nova }}">
-      {{ c.data_s[8:10] }}/{{ c.data_s[5:7] }}/{{ c.data_s[:4] }} às {{ c.hora_s }} — agendada pela Dora — paciente <strong>{{ c.paciente_nome }}</strong> · {{ c.paciente_telefone }}{% if c.sala %} · SL {{ c.sala }}{% endif %}
-    </div>{% endfor %}
-    <div style="margin-top:10px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:#C62828;text-decoration:none">Ver todas, alterar horário ou cancelar →</a></div>
+  {# v137: Quadro de avisos da Dora (últimas 3 consultas marcadas) + um único botão. Só aparece com consultas da Dora ou Dora ON. #}
+  {% if dora_consultas or medico.dora_liberada %}
+  {% set novas = dora_consultas|selectattr('nova')|list %}
+  <div class="painel quadro-avisos" id="dora-aviso">
+    <div class="qa-topo">
+      <span class="qa-ic">📢</span><h2>Quadro de avisos</h2>
+      <span class="qa-pill {{ 'nova' if novas else '' }}"><i></i>{% if novas %}{{ novas|length }} consulta{{ 's' if novas|length > 1 }} nova{{ 's' if novas|length > 1 }} agendada{{ 's' if novas|length > 1 }} pela Dora{% else %}Nenhuma consulta nova da Dora{% endif %}</span>
+    </div>
+    {% for c in dora_quadro %}
+    <div class="qa-item {{ 'nova' if c.nova }}">
+      <span class="qa-cal"><svg class="ic"><use href="#i-cal"/></svg></span>
+      <div class="qa-txt"><div class="qa-t">{{ c.data_s[8:10] }}/{{ c.data_s[5:7] }}/{{ c.data_s[:4] }} às {{ c.hora_s }} – Paciente: {{ c.paciente_nome }}</div>
+        <div class="qa-s">Agendada pela Dora · {{ c.paciente_telefone }}{% if c.sala %} · SL{{ c.sala }}{% endif %}</div></div>
+    </div>
+    {% else %}
+    <div class="qa-vazio">Quando a Dora marcar uma consulta para você, ela aparece aqui.</div>
+    {% endfor %}
+    <a class="qa-btn" href="{{ url_for('medico_painel.pagina_consultas_dora') }}"><svg class="ic"><use href="#i-clock"/></svg> Ver todas/alterar <svg class="ic"><use href="#i-chev"/></svg></a>
   </div>
-  {% elif medico.dora_liberada %}
-  <div class="painel" style="padding:14px 16px;margin-bottom:14px"><a href="{{ url_for('medico_painel.pagina_consultas_dora') }}" style="font-weight:700;color:var(--navy,#0B3A57);text-decoration:none">📅 Dora: consultas de pacientes e assinatura →</a></div>
   {% endif %}
 
   {# "Minha agenda" -- cartões no padrão visual de 22/10/2026. #}

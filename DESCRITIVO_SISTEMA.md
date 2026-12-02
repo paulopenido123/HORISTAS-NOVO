@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v138 — Quadro de avisos: retirado o selo "Nenhuma consulta nova da Dora"
+- O selo só aparece quando há consulta nova ("N consulta(s) nova(s) agendada(s) pela Dora"); sem novas, o topo do quadro fica só com o título. Sem SQL.
+
 ## v137 — Quadro de avisos da Dora no painel do médico + nova aparência da página "Consultas da Dora"
 - **Painel inicial do médico:** o aviso vermelho foi substituído pelo **Quadro de avisos** (logo antes de "Minha agenda"): selo com a quantidade de consultas novas agendadas pela Dora e **só as 3 últimas consultas marcadas** (data, hora, paciente, "Agendada pela Dora", telefone e sala) e **um único botão "Ver todas/alterar"**, que abre a página para ver, alterar horário ou cancelar. Aparece só para quem tem consultas da Dora ou Dora ON; mais nada do painel mudou.
 - **Página Consultas da Dora:** só aparência (cartões com ícone, selo "Nova"/"Cancelada", local com sala e endereço, botões "Alterar horário" e "Cancelar consulta"), usando as cores que o sistema já tem (verde-água, azul-marinho, coral).

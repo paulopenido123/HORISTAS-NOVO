@@ -434,7 +434,7 @@ if ("serviceWorker" in navigator) {
   <div class="painel quadro-avisos" id="dora-aviso">
     <div class="qa-topo">
       <span class="qa-ic">📢</span><h2>Quadro de avisos</h2>
-      <span class="qa-pill {{ 'nova' if novas else '' }}"><i></i>{% if novas %}{{ novas|length }} consulta{{ 's' if novas|length > 1 }} nova{{ 's' if novas|length > 1 }} agendada{{ 's' if novas|length > 1 }} pela Dora{% else %}Nenhuma consulta nova da Dora{% endif %}</span>
+      {% if novas %}<span class="qa-pill nova"><i></i>{{ novas|length }} consulta{{ 's' if novas|length > 1 }} nova{{ 's' if novas|length > 1 }} agendada{{ 's' if novas|length > 1 }} pela Dora</span>{% endif %}
     </div>
     {% for c in dora_quadro %}
     <div class="qa-item {{ 'nova' if c.nova }}">

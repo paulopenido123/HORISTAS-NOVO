@@ -346,6 +346,39 @@ def clientes():
                            autentique_teste=autentique_service.configurado() and Config.AUTENTIQUE_SANDBOX)
 
 
+@admin_bp.route('/dora-diagnostico')
+@_admin_total
+def dora_diagnostico():
+    """v134: por que a Dora não acha um médico pelo nome? Mostra cada condição, a configuração e as últimas chamadas da Dora."""
+    from flask import render_template_string
+    from app.services import agenda_horista_service as ag, dora_assinatura_service as ass
+    from app.routes import api_dora
+    ass.expirar_vencidas(forcar=True)
+    nome = (request.args.get('nome') or '').strip()
+    achados = ag.diagnostico_nome(nome) if nome else []
+    return render_template_string(_DIAG_HTML, nome=nome, achados=achados, versao=Config.VERSAO_SISTEMA,
+                                  chave_ok=bool(Config.DORA_API_KEY), chamadas=list(reversed(api_dora._ULTIMAS_CHAMADAS)))
+
+
+_DIAG_HTML = """<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnóstico da Dora</title><style>body{font-family:Arial;max-width:820px;margin:20px auto;padding:0 14px;color:#102A43}
+.ok{color:#0B7B45;font-weight:700}.no{color:#C62828;font-weight:700}.box{border:1px solid #d5e0e6;border-radius:10px;padding:12px 14px;margin:12px 0}
+input{padding:9px;font-size:15px;width:60%}button{padding:9px 14px;font-size:15px}table{border-collapse:collapse;width:100%;font-size:13px}td,th{border-bottom:1px solid #e3ebef;padding:5px;text-align:left}</style></head><body>
+<p><a href="/admin/clientes">← Clientes</a></p><h2>Diagnóstico da Dora (horistas)</h2>
+<div class="box"><strong>Sistema:</strong> {{ versao }} · <strong>Chave da API (DORA_API_KEY) configurada aqui:</strong>
+{% if chave_ok %}<span class="ok">sim</span>{% else %}<span class="no">NÃO — a Dora recebe erro 401 em tudo. Configure DORA_API_KEY no Render deste sistema.</span>{% endif %}</div>
+<form method="get"><input name="nome" value="{{ nome }}" placeholder="Nome do médico (ex.: Paulo)"> <button>Verificar</button></form>
+{% for a in achados %}<div class="box"><strong>{{ a.nome }}</strong> — {% if a.acha %}<span class="ok">a Dora ACHA este médico pelo nome</span>{% else %}<span class="no">a Dora NÃO acha</span>{% endif %}
+<ul>{% for rot, v in a.checks %}<li>{{ '✅' if v else '❌' }} {{ rot }}</li>{% endfor %}</ul>{% if a.aviso_horarios %}<div style="font-size:13px;color:#7A4B00">{{ a.aviso_horarios }}</div>{% endif %}</div>
+{% else %}{% if nome %}<div class="box no">Nenhum médico com esse nome neste sistema.</div>{% endif %}{% endfor %}
+<h3>Últimas chamadas da Dora a este sistema</h3>
+{% if chamadas %}<table><tr><th>Quando (BRT)</th><th>Rota</th><th>Resposta</th><th>Chave enviada</th></tr>
+{% for c in chamadas %}<tr><td>{{ c.quando }}</td><td>{{ c.rota }}</td><td class="{{ 'ok' if c.status < 400 else 'no' }}">{{ c.status }}</td><td>{{ 'sim' if c.chave_enviada else 'NÃO' }}</td></tr>{% endfor %}</table>
+<p style="font-size:12px">200 = ok · 401 = chave errada/ausente · 404 = médico sem agenda · 500 = erro no sistema. (A lista zera quando o Render reinicia.)</p>
+{% else %}<p class="no">Nenhuma chamada da Dora chegou aqui desde que o sistema ligou. Se a Dora já tentou buscar, o problema está <strong>no sistema da Dora</strong> (variável HORISTAS_API_KEY, texto do prompt salvo em Admin → WhatsApp, ou a versão 1.90.1 não publicada).</p>{% endif %}
+</body></html>"""
+
+
 @admin_bp.route('/clientes/<medico_id>/autorizacao', methods=['POST'])
 @_admin
 def autorizacao_cliente(medico_id):

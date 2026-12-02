@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v134 — Diagnóstico da Dora (por que ela não acha o médico)
+- **Admin → Clientes → "🔎 Diagnóstico da Dora"** (`/admin/dora-diagnostico`, só admin total): digite o nome e veja, médico a médico, cada condição (Dora ON, caixa do médico, autorizado, especialidade, forma de atendimento, valor da consulta) com ✅/❌; se a chave `DORA_API_KEY` está configurada; e as **últimas 30 chamadas da Dora** a este sistema (rota, resposta 200/401/404/500, se enviou chave). Sem chamadas = o problema está no sistema da Dora.
+- No sistema mãe (v1.90.2): chave recusada (401/403) deixa de parecer "médico sem agenda" — a Dora diz que não conseguiu consultar e o Paulo é avisado.
+- Sem SQL novo.
+
 ## v133 — Dora ON/OFF vira o interruptor (pagou = liga, venceu = desliga, admin manda)
 - **Interruptor único:** "Dora ON" (`dora_liberada`) basta para a Dora achar e agendar o médico (além da caixa "permitir" do médico, que o pagamento já marca, e do cadastro completo: especialidade, forma de atendimento e valor da consulta particular). A regra antiga "precisa estar com pagamento em dia" saiu da checagem: o pagamento agora **liga** o ON sozinho e o vencimento **desliga**.
 - **Pagou (webhook do Asaas ou "Já paguei"):** ON + caixa do médico marcada. **Prazo vencido:** OFF (`expirar_vencidas`, roda ao buscar da Dora, abrir a lista de clientes e abrir Meus dados; cada prazo é desligado uma vez só — `dora_expirado_ate`). **Admin** liga/desliga à mão na lista de clientes a qualquer hora, com ou sem pagamento; religado à mão, o sistema não desliga de novo o mesmo prazo.

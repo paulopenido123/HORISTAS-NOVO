@@ -84,6 +84,29 @@ def buscar_por_nome(nome: str) -> list[dict]:
     return saida
 
 
+def diagnostico_nome(nome: str) -> list[dict]:
+    """v134 (SÓ ADMIN): para cada médico cujo nome bate, mostra o que está impedindo (ou não) a Dora de achá-lo."""
+    from app.services import dora_assinatura_service as ass
+    nome = " ".join((nome or "").split())
+    if not nome:
+        return []
+    saida = []
+    for m in db.get_client().table("medicos").select("*").ilike("nome", f"%{nome}%").limit(15).execute().data:
+        checks = [("Dora ON no admin (lista de clientes)", bool(m.get("dora_liberada"))),
+                  ("Caixa 'permitir que a Dora agende' marcada pelo médico (Meus dados)", bool(m.get("dora_ativa"))),
+                  ("Cadastro autorizado (não bloqueado)", m.get("autorizado") is not False),
+                  ("Especialidade preenchida", bool((m.get("especialidade") or "").strip())),
+                  ("Forma de atendimento (convênios ou formas de pagamento)", bool(m.get("convenios") or (m.get("formas_pagamento") or "").strip())),
+                  ("Valor da consulta particular preenchido", "valor da consulta particular" not in ass.faltando_para_dora(m))]
+        try:
+            tem = bool(horarios_livres(m["id"], limite=1))
+        except Exception as e:
+            tem = False
+        saida.append({"nome": m["nome"], "checks": checks, "acha": ass.dora_pode_agendar(m),
+                      "horarios": tem, "aviso_horarios": "" if tem else "Sem horários livres: o médico precisa ter consultório RESERVADO em dia futuro (a Dora só marca dentro das horas reservadas). Ele ainda é encontrado pelo nome."})
+    return saida
+
+
 def _horas_da_reserva(r: dict) -> list[str]:
     if r.get("tipo_reserva") == "hora" and r.get("hora_inicio"):
         return template_service.horas_da_reserva_por_hora(_s(r["hora_inicio"], 5), r.get("quantidade_horas") or 1)

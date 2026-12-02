@@ -83,6 +83,7 @@ details.ajuste summary::-webkit-details-marker{display:none}
       </div>
     </div>
     {% if vagas %}<div class="muted" style="margin:0 0 10px;font-size:13px">Contratos digitais (Autentique) deste mês: <strong>{{ vagas.usadas }} de {{ vagas.limite }}</strong>{% if vagas.usadas >= vagas.limite %} — <strong style="color:#B33">limite atingido: novos cadastros assinam o contrato presencialmente no escritório</strong>{% endif %}</div>{% endif %}
+    {% if admin_total %}<p style="margin:0 0 8px"><a href="{{ url_for('admin.dora_diagnostico') }}" style="font-weight:700">🔎 Diagnóstico da Dora</a> <span class="muted">— por que a Dora não acha um médico</span></p>{% endif %}
     <form class="busca filtros-form" method="get">
       <div class="filtros">
         <label class="chk"><input type="checkbox" name="filtro" value="pendentes" {{ 'checked' if f.filtro == 'pendentes' }}> Só aguardando liberação</label>

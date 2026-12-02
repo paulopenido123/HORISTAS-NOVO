@@ -34,6 +34,28 @@ from app.services import telefone_utils
 api_dora_bp = Blueprint("api_dora", __name__, url_prefix="/api/dora")
 
 
+import time as _time
+_ULTIMAS_CHAMADAS: list[dict] = []   # v134: últimas chamadas da Dora (só em memória; sem chave nem dados de paciente)
+
+
+@api_dora_bp.after_request
+def _registrar_chamada(resp):
+    try:
+        if request.path.startswith("/api/dora/horista"):
+            _ULTIMAS_CHAMADAS.append({"quando": _time.strftime("%d/%m %H:%M:%S", _time.gmtime(_time.time() - 3 * 3600)),
+                                      "rota": request.path.replace("/api/dora/", ""), "status": resp.status_code,
+                                      "chave_enviada": bool(request.headers.get("X-API-Key")),
+                                      "chave_configurada_aqui": bool(Config.DORA_API_KEY),
+                                      "tem_nome": bool(request.args.get("nome"))})
+            del _ULTIMAS_CHAMADAS[:-30]
+            if resp.status_code == 401:
+                print(f"[api_dora] 401 em {request.path}: chave enviada={bool(request.headers.get('X-API-Key'))}, "
+                      f"chave configurada aqui={bool(Config.DORA_API_KEY)}", flush=True)
+    except Exception:
+        pass
+    return resp
+
+
 def _exigir_api_key(view):
     @wraps(view)
     def wrapper(*args, **kwargs):

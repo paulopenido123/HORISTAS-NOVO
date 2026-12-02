@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v143 — Filtro "Dora ON / Dora OFF" em Clientes (02/12/2026)
+- Em `/admin/clientes` há um novo filtro **Dora** (Todos / Dora ON / Dora OFF), que usa o mesmo estado do botão "Dora ON/OFF" de cada cliente (`dora_liberada`). Combina com os outros filtros e com a busca; é mantido ao ligar/desligar a Dora de alguém.
+
 ## v142 — Divulgação da Dora no painel do médico (02/12/2026)
 - **Primeira página do médico:** faixa pequena (acima de "Minha agenda") com a foto redonda da Dora, o ícone do WhatsApp, o texto "Conheça a Dora, assistente virtual de WhatsApp da Lifemax" (grátis, 24 h/dia) e o botão **Quero conhecer**, que leva direto ao cartão da Dora em Meus dados (`/painel/dados-pessoais#dora-card`). Mesmas cores e botão arredondado do restante do site. Aparece para todos os médicos.
 - **Meus dados > cartão da Dora:** novo bloco **"Divulgue para seus contatos"** com o WhatsApp da Dora (31) 99015-7705, botões "Abrir no WhatsApp" e "Copiar número".

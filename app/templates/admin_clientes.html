@@ -92,10 +92,12 @@ details.ajuste summary::-webkit-details-marker{display:none}
         <label class="fld">Sem reservar há <input type="number" name="sem_reserva" min="1" max="3650" value="{{ f.sem_reserva or '' }}" placeholder="dias" style="width:78px"> dias</label>
         <label class="fld">Saldo
           <select name="saldo"><option value="">Todos</option><option value="com" {{ 'selected' if f.saldo == 'com' }}>Com saldo</option><option value="sem" {{ 'selected' if f.saldo == 'sem' }}>Sem saldo</option></select></label>
+        <label class="fld">Dora
+          <select name="dora"><option value="">Todos</option><option value="on" {{ 'selected' if f.dora == 'on' }}>Dora ON</option><option value="off" {{ 'selected' if f.dora == 'off' }}>Dora OFF</option></select></label>
       </div>
       <input type="text" name="busca" value="{{ busca }}" placeholder="Buscar por nome, telefone ou e-mail...">
       <button type="submit">Filtrar</button>
-      {% if busca or f.filtro or f.novos or f.sem_compra or f.sem_reserva or f.saldo %}<a class="btn alt" href="{{ url_for('admin.clientes') }}">Limpar filtros</a>{% endif %}
+      {% if busca or f.filtro or f.novos or f.sem_compra or f.sem_reserva or f.saldo or f.dora %}<a class="btn alt" href="{{ url_for('admin.clientes') }}">Limpar filtros</a>{% endif %}
     </form>
     <div class="muted" style="margin:6px 0 10px;font-size:13px"><strong>{{ medicos|length }}</strong> cliente{{ 's' if medicos|length != 1 else '' }} encontrado{{ 's' if medicos|length != 1 else '' }}.
       Quem nunca comprou ou reservou conta a partir da data do cadastro; filtros de dias só consideram clientes ativos.</div>

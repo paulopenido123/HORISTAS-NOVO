@@ -302,6 +302,8 @@ def clientes():
     novos = _dias('novos')
     saldo = (request.args.get('saldo') or '').strip()
     saldo = saldo if saldo in ('com', 'sem') else ''
+    dora = (request.args.get('dora') or '').strip().lower()   # v143: filtro "Dora ON" / "Dora OFF" (o mesmo botão da lista)
+    dora = dora if dora in ('on', 'off') else ''
     atividades = _ultimas_atividades()
     agora = datetime.utcnow()
     for m in lista:
@@ -325,9 +327,13 @@ def clientes():
         lista = [m for m in lista if (m.get('saldo_horas') or 0) > 0]
     elif saldo == 'sem':
         lista = [m for m in lista if not (m.get('saldo_horas') or 0) > 0]
+    if dora == 'on':
+        lista = [m for m in lista if m.get('dora_liberada')]
+    elif dora == 'off':
+        lista = [m for m in lista if not m.get('dora_liberada')]
     for m in lista:
         db.ajustar_contrato_sandbox(m)
-    filtros_ativos = {'filtro': filtro, 'sem_compra': sem_compra, 'sem_reserva': sem_reserva, 'saldo': saldo, 'novos': novos}
+    filtros_ativos = {'filtro': filtro, 'sem_compra': sem_compra, 'sem_reserva': sem_reserva, 'saldo': saldo, 'novos': novos, 'dora': dora}
     from urllib.parse import urlencode
     volta = urlencode({k: v for k, v in {**filtros_ativos, 'busca': busca}.items() if v})
     from app.services import documentos_medico_service as docs_medico

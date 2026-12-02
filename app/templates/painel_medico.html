@@ -346,6 +346,16 @@
   .qa-t { font-weight:800; font-size:15.5px; color:var(--navy-card); }
   .qa-s { font-size:13.5px; color:var(--ink-muted); margin-top:2px; }
   .qa-vazio { font-size:14px; color:var(--ink-muted); padding:6px 2px 12px; }
+  /* v142: faixa pequena de divulgação da Dora (modelo do Paulo, 02/12/2026) */
+  .dora-faixa { display:flex; align-items:center; gap:14px; padding:10px 14px; margin:0 0 14px; border-radius:18px; border:1.5px solid #8FD3CF; background:linear-gradient(100deg,#EAF8F7 0%,#F6FCFC 55%,#E3F4F6 100%); box-shadow:0 4px 14px rgba(11,58,87,.08); }
+  .dora-faixa .df-foto { width:64px; height:64px; border-radius:50%; object-fit:cover; flex:none; border:3px solid #fff; box-shadow:0 2px 8px rgba(11,58,87,.2); }
+  .dora-faixa .df-txt { flex:1; min-width:0; }
+  .dora-faixa .df-t { display:flex; align-items:center; gap:7px; font-family:var(--display,'Manrope',sans-serif); font-weight:800; font-size:16px; color:#0B3A57; line-height:1.2; }
+  .dora-faixa .df-t b { color:#0C8B87; } .dora-faixa .df-t img { width:20px; height:20px; flex:none; }
+  .dora-faixa .df-s { font-size:12.5px; line-height:1.4; color:#243B53; margin-top:3px; }
+  .dora-faixa .df-btn { flex:none; display:inline-flex; align-items:center; gap:6px; padding:10px 18px; border-radius:999px; background:#0EA5A0; color:#fff; font-weight:800; font-size:14px; text-decoration:none; font-family:var(--display,'Manrope',sans-serif); }
+  .dora-faixa .df-btn:hover { background:#0C8B87; }
+  @media (max-width:640px){ .dora-faixa{flex-wrap:wrap;padding:10px 12px;gap:10px} .dora-faixa .df-foto{width:52px;height:52px} .dora-faixa .df-txt{flex:1 1 60%} .dora-faixa .df-t{font-size:14.5px} .dora-faixa .df-btn{width:100%;justify-content:center} }
   .qa-btn { display:flex; align-items:center; justify-content:center; gap:8px; margin-top:6px; padding:13px 18px; border-radius:999px; background:var(--navy-card); color:#fff; font-weight:800; font-size:15px; text-decoration:none; }
 </style>
 <link rel="manifest" href="/static/manifest.json">
@@ -475,6 +485,16 @@ if ("serviceWorker" in navigator) {
     <a class="qa-btn" href="{{ url_for('medico_painel.pagina_consultas_dora') }}"><svg class="ic"><use href="#i-clock"/></svg> Ver todas/alterar <svg class="ic"><use href="#i-chev"/></svg></a>
   </div>
   {% endif %}
+
+  {# v142: divulgação pequena da Dora; "Quero conhecer" leva ao cartão da Dora em Meus dados #}
+  <div class="dora-faixa" id="dora-faixa">
+    <img class="df-foto" src="{{ url_for('static', filename='images/dora.png') }}" alt="Dora, secretária virtual da Lifemax">
+    <div class="df-txt">
+      <div class="df-t"><img src="{{ url_for('static', filename='images/whatsapp.png') }}" alt=""><span>Conheça a <b>Dora</b>, assistente virtual de WhatsApp da Lifemax</span></div>
+      <div class="df-s">Secretária virtual para agendamento de consultas online, <strong>totalmente grátis</strong>, 24 h/dia. Seus pacientes agendam sem nenhum custo para você.</div>
+    </div>
+    <a class="df-btn" href="{{ url_for('medico_painel.pagina_dados_pessoais') }}#dora-card">Quero conhecer <svg class="ic"><use href="#i-chev"/></svg></a>
+  </div>
 
   {# "Minha agenda" -- cartões no padrão visual de 22/10/2026. #}
   <div class="painel" id="minha-agenda">

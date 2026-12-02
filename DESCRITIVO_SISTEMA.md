@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v142 — Divulgação da Dora no painel do médico (02/12/2026)
+- **Primeira página do médico:** faixa pequena (acima de "Minha agenda") com a foto redonda da Dora, o ícone do WhatsApp, o texto "Conheça a Dora, assistente virtual de WhatsApp da Lifemax" (grátis, 24 h/dia) e o botão **Quero conhecer**, que leva direto ao cartão da Dora em Meus dados (`/painel/dados-pessoais#dora-card`). Mesmas cores e botão arredondado do restante do site. Aparece para todos os médicos.
+- **Meus dados > cartão da Dora:** novo bloco **"Divulgue para seus contatos"** com o WhatsApp da Dora (31) 99015-7705, botões "Abrir no WhatsApp" e "Copiar número".
+- Imagens novas: `static/images/dora.png` (foto redonda) e `whatsapp.png`.
+
 ## v141 — Agenda, Faturamento (cobrança avulsa pelo Asaas) e ajustes nos Relatórios (02/12/2026)
 - **Menu do admin:** "Gerar Matriz" virou **Agenda** (abre a mesma tela; de lá continua o botão "Visualizar agenda"; a secretária vai direto à agenda). O botão à direita de Backup (antes "Visualizar agenda") agora é **Faturamento** (só administrador).
 - **Faturamento > Gerar cobrança** (`/admin/faturamento`): busca de cliente já cadastrado + valor + horas. O sistema cria no Asaas uma cobrança com link (`billingType UNDEFINED`: o cliente escolhe Pix ou cartão na página segura do Asaas, vence em 7 dias). Ao lado do link: **Copiar link** e **Enviar por e-mail** (com lista de clientes para escolher o destinatário). Lista "Cobranças geradas" com situação (aguardando/pago).

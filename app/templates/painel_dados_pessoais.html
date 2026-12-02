@@ -97,6 +97,12 @@
   .tm-senha-box{background:#D8F1EF;border-radius:12px;padding:12px}.tm-lbl{font-size:13.5px;font-weight:700;color:#0B3A57}
   .tm-linha{display:flex;gap:8px;margin-top:8px;flex-wrap:wrap}.tm-linha input{flex:1 1 180px;font-size:22px;font-weight:800;letter-spacing:2px;text-align:center;font-family:monospace;background:#fff;border:1.5px solid #0EA5A0;border-radius:10px;padding:8px}
   .tm-linha .dora-b2{flex:1 1 150px}
+  #dora-card{scroll-margin-top:14px}
+  .dora-divulga{margin-top:16px;border:1.5px dashed #8FD3CF;border-radius:14px;padding:14px;background:#F2FBFA}
+  .dora-divulga h4{margin:0 0 4px;font-family:var(--display);font-size:16px;color:#0B3A57}.dora-divulga p{margin:0 0 10px;font-size:13px;color:#55707C}
+  .dora-divulga .dv-linha{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.dora-divulga .dv-linha img{width:34px;height:34px}
+  .dora-divulga .dv-num{font-family:var(--display);font-weight:800;font-size:22px;color:#0B3A57;letter-spacing:.3px}
+  .dora-divulga .dora-b2{flex:0 1 auto;height:42px;font-size:14px;text-decoration:none}
   .dora-hr{border:0;border-top:1px solid #E3ECF0;margin:16px 0}
   .dora-check{display:flex!important;gap:12px;align-items:flex-start;text-transform:none!important;letter-spacing:0!important;font-weight:400!important;font-size:14px!important;color:#243B53!important;margin:0!important}
   .dora-check input{width:22px;height:22px;margin-top:2px;accent-color:#1F6FEB;flex:none}
@@ -309,7 +315,7 @@
     <p style="font-size:11.5px;color:var(--ink-faint);margin-top:10px">Se esquecer, a Lana pode enviar um código para o seu e-mail cadastrado (nunca para outro) e você cria uma nova senha.</p>
     {% endif %}
     {% if true %}
-    <div class="dora-card">
+    <div class="dora-card" id="dora-card">
       <div class="dora-intro">A LifeMax está disponibilizando gratuitamente, por tempo indefinido, a Dora, sua secretária virtual para agendamento de consultas online. Permita aos seus pacientes que agendem sua consulta online <strong>sem nenhum custo para você</strong>.</div>
       <div class="dora-topo">
         <div class="dora-avatar"><img src="{{ url_for('static', filename='images/dora.png') }}" alt="Dora" onerror="this.remove()"><span>D</span></div>
@@ -338,6 +344,13 @@
         <span><strong>Permitir que a Dora agende, remarque e cancele consultas na minha agenda.</strong> Você recebe um e-mail e um aviso em vermelho no painel a cada agendamento. Desmarcado, ela não agenda nada para você.</span></label>
       {% if dora_liberada and dora_ativa %}<div class="dora-liberada">✅ Dora liberada para <strong>agendar na sua agenda.</strong></div>{% endif %}
       {% endif %}
+      <div class="dora-divulga" id="dora-divulga">
+        <h4>Divulgue para seus contatos</h4>
+        <p>Passe este WhatsApp da Dora aos seus pacientes e contatos: eles agendam a consulta com você a qualquer hora, direto pelo WhatsApp.</p>
+        <div class="dv-linha"><img src="{{ url_for('static', filename='images/whatsapp.png') }}" alt="WhatsApp"><span class="dv-num">(31) 99015-7705</span>
+          <a class="dora-b2 prim" href="https://wa.me/5531990157705" target="_blank" rel="noopener">Abrir no WhatsApp</a>
+          <button type="button" class="dora-b2 sec" id="dv-copiar" onclick="copiarDivulga()">📋 Copiar número</button></div>
+      </div>
       <div id="dora-msg" style="font-size:13px;margin-top:8px"></div>
     </div>
     {% endif %}
@@ -633,6 +646,7 @@ async function _postDora(url, corpo, alvo){ const msg=document.getElementById(al
   try { const r=await fetch(url,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corpo||{})}); const j=await r.json();
     if(!r.ok){ msg.style.color='#B33'; msg.textContent=j.erro||'Erro'; return null; } msg.textContent=''; return j;
   } catch(e){ msg.style.color='#B33'; msg.textContent='Falha de conexão.'; return null; } }
+async function copiarDivulga(){ var b=document.getElementById('dv-copiar'), t='(31) 99015-7705'; try{ await navigator.clipboard.writeText(t); }catch(e){ var i=document.createElement('input'); i.value=t; document.body.appendChild(i); i.select(); document.execCommand('copy'); i.remove(); } var o=b.textContent; b.textContent='Copiado ✔'; setTimeout(function(){ b.textContent=o; },1800); }
 function abrirTermoDora(){ var m=document.getElementById('modal-termo'); if(!m) return; m.classList.add('aberto'); m.style.display='flex'; _checarFimTermo(); }
 function fecharTermoDora(){ var m=document.getElementById('modal-termo'); if(m){ m.classList.remove('aberto'); m.style.display='none'; } }
 function _checarFimTermo(){ var sc=document.getElementById('tm-scroll'); var b=document.getElementById('tm-btn-senha'); if(!sc||!b||!b.disabled) return;

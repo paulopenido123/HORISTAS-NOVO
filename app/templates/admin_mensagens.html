@@ -54,12 +54,13 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left
       <div><label class="t" for="arte" style="margin-top:0">Arte do e-mail</label>
         <select id="arte"><option value="">Nenhuma (ou a imagem que eu anexar abaixo)</option>{% for m in modelos %}<option value="{{ m.k }}">Arte do {{ m.nome.split(' — ')[0]|lower }}</option>{% endfor %}</select></div>
     </div>
+    <div id="arte-prev" style="display:none;margin-top:10px"><img id="arte-img" alt="Prévia da arte" style="max-width:420px;width:100%;border-radius:10px;border:1px solid #D6E4E8"><div class="muted" style="margin-top:4px">A arte vai <strong>dentro do corpo do e-mail</strong>, logo abaixo da saudação (não vai como anexo).</div></div>
     <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400"><input type="checkbox" id="descadastro" checked style="width:auto"> Incluir no rodapé o link “clique aqui para não receber mais” (descadastro automático)</label>
     <label class="t" for="assunto">Assunto</label>
     <input type="text" id="assunto" maxlength="150" placeholder="Ex.: Novidades da Lifemax">
     <label class="t" for="mensagem">Mensagem</label>
     <textarea id="mensagem" placeholder="Escreva a mensagem. Cada linha vira um parágrafo. O sistema coloca a saudação com o nome do médico no começo e a assinatura da equipe no final."></textarea>
-    <label class="t" for="imagem">Imagem (opcional, até 3 MB)</label>
+    <label class="t" for="imagem">Ou use outra imagem sua (opcional, até 3 MB) — também vai dentro do corpo do e-mail, não como anexo</label>
     <input type="file" id="imagem" accept="image/*">
     <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="btn-enviar" {{ '' if smtp_ok else 'disabled' }}>Enviar mensagem</button>
       <button type="button" class="btn alt" id="btn-parar" style="display:none">⏸ Parar envio</button></div>
@@ -165,5 +166,7 @@ $('btn-enviar').addEventListener('click', async () => {
 });
 // v145: modelos de campanha preenchem assunto, mensagem e arte
 const MODELOS = {{ modelos|tojson }};
-$('modelo').addEventListener('change', () => { const m = MODELOS.find(x => x.k === $('modelo').value); if (!m) return; $('assunto').value = m.assunto; $('mensagem').value = m.texto; $('arte').value = m.k; });
+$('modelo').addEventListener('change', () => { const m = MODELOS.find(x => x.k === $('modelo').value); if (!m) return; $('assunto').value = m.assunto; $('mensagem').value = m.texto; $('arte').value = m.k; atualizaArte(); });
+function atualizaArte() { const k = $('arte').value; $('arte-prev').style.display = k ? 'block' : 'none'; if (k) $('arte-img').src = '/static/campanhas/modelo' + k + '.png'; }
+$('arte').addEventListener('change', atualizaArte);
 </script></body></html>

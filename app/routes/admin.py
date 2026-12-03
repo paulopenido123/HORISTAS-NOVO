@@ -908,20 +908,19 @@ INTERVALO_ENVIO_SEG = 15   # v145: um médico por vez, a cada 15 segundos (a tel
 # v145: modelos de campanha (texto + arte em static/campanhas). Cada linha vira um parágrafo; a saudação
 # "Prezado(a) Dr(a). Nome" é colocada pelo sistema.
 _MODELOS_CAMPANHA = [
-    {'k': '1', 'nome': 'Modelo 1 — Conheça a Dora', 'assunto': 'Conheça a Dora, a secretária virtual gratuita da Lifemax',
-     'texto': ('Sentimos a sua falta aqui na Lifemax Consultórios e queremos apresentar uma novidade pensada para o seu dia a dia: a Dora, a nossa secretária virtual de WhatsApp.\n'
-               'A Dora agenda as consultas dos seus pacientes online, 24 horas por dia, e o serviço é totalmente gratuito, sem nenhum custo para você.\n'
-               'Para começar, basta entrar no seu painel, abrir "Meus dados", ler e aceitar o termo de uso e ligar a Dora. Leva poucos minutos.\n'
-               'Venha também conhecer os nossos consultórios novos, com mais horários disponíveis. Será um prazer receber você.')},
-    {'k': '2', 'nome': 'Modelo 2 — Consultórios novos', 'assunto': 'Novos consultórios Lifemax, com mais horários para você',
-     'texto': ('Temos novidades na Lifemax Consultórios: novos consultórios disponíveis, com mais horários para você atender os seus pacientes.\n'
-               'Reserve por hora, direto pelo sistema, no dia e no horário que forem melhores para a sua agenda.\n'
-               'E tem mais: a Dora, a nossa secretária virtual de WhatsApp, agenda as consultas dos seus pacientes 24 horas por dia, totalmente grátis.\n'
-               'Entre no sistema e confira os horários livres. Estamos à disposição para ajudar.')},
-    {'k': '3', 'nome': 'Modelo 3 — Pacientes agendam sozinhos', 'assunto': 'Seus pacientes agendando sozinhos, pelo WhatsApp',
+    {'k': '1', 'nome': 'Modelo 1 — Dora + consultórios novos', 'assunto': 'Conheça a Dora, a secretária virtual gratuita, e os novos consultórios da Lifemax',
+     'texto': ('Sentimos a sua falta aqui na Lifemax Consultórios e temos duas novidades para você.\n'
+               'A primeira é a Dora, a nossa secretária virtual de WhatsApp: ela agenda as consultas dos seus pacientes online, 24 horas por dia, e o serviço é totalmente gratuito. Para começar, basta entrar no seu painel, abrir "Meus dados", aceitar o termo de uso e ligar a Dora. Leva poucos minutos.\n'
+               'A segunda: ampliamos a Lifemax com consultórios novos, com mais horários disponíveis para você atender.\n'
+               'Será um prazer receber você.')},
+    {'k': '2', 'nome': 'Modelo 2 — Consultórios novos + Dora', 'assunto': 'Novos consultórios Lifemax, e a Dora agendando os seus pacientes',
+     'texto': ('Temos novidades na Lifemax Consultórios: novos consultórios, com mais horários disponíveis para você atender os seus pacientes. Reserve por hora, direto pelo sistema, no dia e no horário que forem melhores para a sua agenda.\n'
+               'E tem mais: a Dora, a nossa secretária virtual de WhatsApp, agenda as consultas dos seus pacientes 24 horas por dia, sem nenhum custo para você.\n'
+               'Entre no sistema, confira os horários livres e conheça a Dora em "Meus dados". Estamos à disposição para ajudar.')},
+    {'k': '3', 'nome': 'Modelo 3 — Pacientes agendam sozinhos + consultórios novos', 'assunto': 'Seus pacientes agendando sozinhos pelo WhatsApp, e mais consultórios para você',
      'texto': ('Faz um tempo que não nos vemos por aqui, e queremos muito ter você de volta à Lifemax Consultórios.\n'
                'Conheça a Dora, a nossa secretária virtual: os seus pacientes conversam com ela pelo WhatsApp e agendam a consulta sozinhos, a qualquer hora do dia ou da noite, sem nenhum custo para você.\n'
-               'Ampliamos os nossos consultórios e agora há mais horários disponíveis para você atender.\n'
+               'Além disso, ampliamos os nossos consultórios e agora há mais horários disponíveis para você atender.\n'
                'Se precisar de qualquer coisa, é só responder este e-mail. Esperamos você!')},
 ]
 

@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v148
+- **Campanhas refeitas com os dois argumentos em cada uma: Dora + consultórios novos.** Os 3 modelos de Mensagens (texto, assunto e arte) agora falam da Dora gratuita e dos consultórios novos com mais horários. As 3 artes (`app/static/campanhas/modelo1-3.png`) foram redesenhadas com os dois assuntos.
+- Tela Mensagens mostra a prévia da arte escolhida. A arte (ou a imagem própria anexada) vai **embutida no corpo do e-mail** (Content-ID inline, abaixo da saudação), nunca como anexo.
+- Sem SQL novo.
+
 ## v147
 - **"Não quero receber" (descadastro de marketing).** Cada e-mail de divulgação enviado pela tela Mensagens leva no rodapé "Se não quiser mais receber mensagens de divulgação da Lifemax, clique aqui" com link único e assinado por cliente (`/descadastro/<token>`). O cliente vê uma página de confirmação e, ao confirmar, é marcado `nao_receber_marketing` (com data e origem). Só abrir o link não descadastra. O cabeçalho `List-Unsubscribe` também é enviado.
 - Quem está marcado é **pulado** em todos os envios de Mensagens (prévia mostra quem não será enviado; envio devolve a lista de bloqueados). Só marketing: e-mails do sistema (cobrança, reserva etc.) continuam.

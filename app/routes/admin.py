@@ -304,6 +304,7 @@ def clientes():
     saldo = saldo if saldo in ('com', 'sem') else ''
     dora = (request.args.get('dora') or '').strip().lower()   # v143: filtro "Dora ON" / "Dora OFF" (o mesmo botão da lista)
     dora = dora if dora in ('on', 'off') else ''
+    mkt = 'bloqueados' if (request.args.get('marketing') or '').strip() == 'bloqueados' else ''   # v147
     atividades = _ultimas_atividades()
     agora = datetime.utcnow()
     for m in lista:
@@ -327,13 +328,15 @@ def clientes():
         lista = [m for m in lista if (m.get('saldo_horas') or 0) > 0]
     elif saldo == 'sem':
         lista = [m for m in lista if not (m.get('saldo_horas') or 0) > 0]
+    if mkt:
+        lista = [m for m in lista if m.get('nao_receber_marketing')]
     if dora == 'on':
         lista = [m for m in lista if m.get('dora_liberada')]
     elif dora == 'off':
         lista = [m for m in lista if not m.get('dora_liberada')]
     for m in lista:
         db.ajustar_contrato_sandbox(m)
-    filtros_ativos = {'filtro': filtro, 'sem_compra': sem_compra, 'sem_reserva': sem_reserva, 'saldo': saldo, 'novos': novos, 'dora': dora}
+    filtros_ativos = {'filtro': filtro, 'sem_compra': sem_compra, 'sem_reserva': sem_reserva, 'saldo': saldo, 'novos': novos, 'dora': dora, 'marketing': mkt}
     from urllib.parse import urlencode
     volta = urlencode({k: v for k, v in {**filtros_ativos, 'busca': busca}.items() if v})
     from app.services import documentos_medico_service as docs_medico
@@ -381,6 +384,23 @@ input{padding:9px;font-size:15px;width:60%}button{padding:9px 14px;font-size:15p
 <p style="font-size:12px">200 = ok · 401 = chave errada/ausente · 404 = médico sem agenda · 500 = erro no sistema. (A lista zera quando o Render reinicia.)</p>
 {% else %}<p class="no">Nenhuma chamada da Dora chegou aqui desde que o sistema ligou. Se a Dora já tentou buscar, o problema está <strong>no sistema da Dora</strong> (variável HORISTAS_API_KEY, texto do prompt salvo em Admin → WhatsApp, ou a versão 1.90.1 não publicada).</p>{% endif %}
 </body></html>"""
+
+
+@admin_bp.route('/clientes/<medico_id>/marketing', methods=['POST'])
+@_admin
+def marketing_cliente(medico_id):
+    """v147: o admin marca/desmarca "não quer receber marketing" (ex.: o cliente respondeu NÃO QUERO RECEBER ao e-mail)."""
+    medico = db.get_medico_by_id(medico_id)
+    if not medico:
+        flash('Cliente não encontrado.', 'erro')
+        return redirect(url_for('admin.clientes'))
+    bloquear = request.form.get('bloquear') == '1'
+    try:
+        mk.definir(medico_id, bloquear, origem='marcado pelo admin')
+        flash(f'{medico["nome"]}: ' + ('não receberá mais mensagens de marketing.' if bloquear else 'voltou a poder receber mensagens de marketing.'), 'ok')
+    except mk.DescadastroErro as e:
+        flash(str(e), 'erro')
+    return redirect(_voltar_clientes())
 
 
 @admin_bp.route('/clientes/<medico_id>/autorizacao', methods=['POST'])
@@ -904,13 +924,15 @@ _MODELOS_CAMPANHA = [
                'Ampliamos os nossos consultórios e agora há mais horários disponíveis para você atender.\n'
                'Se precisar de qualquer coisa, é só responder este e-mail. Esperamos você!')},
 ]
-_RODAPE_DESCADASTRO = 'Se você não quer mais receber mensagens como esta, responda este e-mail com NÃO QUERO RECEBER.'
 
 
 def _nome_sem_titulo(nome: str) -> str:
     """"Dra. Maria Silva" -> "Maria Silva" (a saudação já leva "Dr(a).")."""
     import re
     return re.sub(r'^\s*(dr\.?|dra\.?|doutor(a)?\.?)\s+', '', (nome or '').strip(), flags=re.I).strip()
+
+
+from app.services import marketing_service as mk
 
 
 def _smtp_configurado() -> bool:
@@ -927,8 +949,8 @@ def mensagens():
     except Exception as e:
         print(f'[mensagens] histórico indisponível: {e}')
         historico, historico_ok = [], False
-    clientes = [{'id': m['id'], 'nome': m.get('nome'), 'email': m.get('email') or ''}
-                for m in db.get_client().table('medicos').select('id,nome,email,ativo').order('nome').execute().data if m.get('ativo')]
+    clientes = [{'id': m['id'], 'nome': m.get('nome'), 'email': m.get('email') or '', 'sem_marketing': bool(m.get('nao_receber_marketing'))}
+                for m in db.get_client().table('medicos').select('*').order('nome').execute().data if m.get('ativo')]
     # v145: vindo de Clientes ("Enviar mensagem para clientes marcados"), os marcados já entram selecionados em
     # "Escolher clientes manualmente" e o envio sai UM A UM, a cada 15 segundos (sem cópia oculta).
     pre_ids = request.form.getlist('ids')[:2000] if request.method == 'POST' else []
@@ -958,8 +980,9 @@ def mensagens_previa():
     dias = request.args.get('dias') or ''
     dias = int(dias) if dias.isdigit() and 0 < int(dias) <= 3650 else None
     sel = _clientes_para_mensagem(grupo, dias, request.args.getlist('ids'))
-    com_email = [m for m in sel if (m.get('email') or '').strip()]
-    return jsonify({'total': len(sel), 'com_email': len(com_email), 'sem_email': [m['nome'] for m in sel if not (m.get('email') or '').strip()][:30],
+    bloqueados = [m for m in sel if mk.nao_quer(m)]   # v147: pediram para não receber marketing
+    com_email = [m for m in sel if (m.get('email') or '').strip() and not mk.nao_quer(m)]
+    return jsonify({'total': len(sel), 'com_email': len(com_email), 'bloqueados': [m['nome'] for m in bloqueados][:30], 'n_bloqueados': len(bloqueados), 'sem_email': [m['nome'] for m in sel if not (m.get('email') or '').strip() and not mk.nao_quer(m)][:30],
                     'ids': [m['id'] for m in com_email], 'precisa_dias': grupo in ('sem_compra', 'sem_reserva', 'sem_ambos') and not dias})
 
 
@@ -997,10 +1020,13 @@ def mensagens_enviar():
     descadastro = request.form.get('descadastro', '1') != '0'
     paragrafos = ''.join(f'<p style="margin:0 0 12px">{esc(l)}</p>' for l in mensagem.splitlines() if l.strip())
     img_html = '<p><img src="cid:msg0" style="max-width:100%;border-radius:8px"></p>' if imagens else ''
-    enviados, falhas, sem_email = [], [], []
+    enviados, falhas, sem_email, bloqueados = [], [], [], []
     for mid in ids:
         m = db.get_medico_by_id(mid)
         if not m:
+            continue
+        if mk.nao_quer(m):   # v147: pediu para não receber marketing -> nunca entra nos envios de Mensagens
+            bloqueados.append(m['nome'])
             continue
         email = (m.get('email') or '').strip()
         if not email:
@@ -1012,18 +1038,20 @@ def mensagens_enviar():
             saud = f'Prezado(a) Dr(a). {esc(completo)},' if completo else 'Prezado(a) Doutor(a),'
         else:
             saud = f'Olá{", " + esc(primeiro) if primeiro else ""}!'
-        rodape_desc = f'<br><span style="color:#8497A3;font-size:12px">{_RODAPE_DESCADASTRO}</span>' if descadastro else ''
+        link_desc = mk.gerar_link(m['id']) if descadastro else None
+        rodape_desc = (f'<br><span style="color:#8497A3;font-size:12px">Se não quiser mais receber mensagens de divulgação da Lifemax, '
+                       f'<a href="{esc(link_desc)}" style="color:#0C8B87">clique aqui</a>.</span>') if descadastro else ''
         corpo = (f'<div style="font-family:Arial,sans-serif;color:#102A43;max-width:560px;font-size:15px;line-height:1.55">'
                  f'<p style="margin:0 0 12px">{saud}</p>{img_html}{paragrafos}'
                  f'<p style="margin:22px 0 0;color:#33566a">Equipe Lifemax Consultórios<br>'
                  f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or "")}).</span>{rodape_desc}</p></div>')
         try:
             ok = email_service.enviar_email([email], assunto, corpo, imagens_inline=imagens, rodape_automatico=False,
-                                            responder_para=Config.EMAIL_RESPOSTA)
+                                            responder_para=Config.EMAIL_RESPOSTA, descadastro_url=link_desc)
         except Exception:
             ok = False
         (enviados if ok else falhas).append(m['nome'])
-    return jsonify({'enviados': enviados, 'falhas': falhas, 'sem_email': sem_email})
+    return jsonify({'enviados': enviados, 'falhas': falhas, 'sem_email': sem_email, 'bloqueados': bloqueados})
 
 
 @admin_bp.route('/clientes/<medico_id>/contrato/pdf')

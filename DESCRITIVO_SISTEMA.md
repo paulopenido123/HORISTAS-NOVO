@@ -480,6 +480,12 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v147
+- **"Não quero receber" (descadastro de marketing).** Cada e-mail de divulgação enviado pela tela Mensagens leva no rodapé "Se não quiser mais receber mensagens de divulgação da Lifemax, clique aqui" com link único e assinado por cliente (`/descadastro/<token>`). O cliente vê uma página de confirmação e, ao confirmar, é marcado `nao_receber_marketing` (com data e origem). Só abrir o link não descadastra. O cabeçalho `List-Unsubscribe` também é enviado.
+- Quem está marcado é **pulado** em todos os envios de Mensagens (prévia mostra quem não será enviado; envio devolve a lista de bloqueados). Só marketing: e-mails do sistema (cobrança, reserva etc.) continuam.
+- Em Clientes: etiqueta "🚫 Não quer marketing", botões "Não enviar marketing" / "Voltar a enviar marketing" (para quem responder "NÃO QUERO RECEBER" por e-mail) e filtro "Só quem não quer marketing".
+- SQL novo: `sql/migration_marketing_descadastro.sql` (3 colunas em `medicos`). Sem o SQL o envio continua funcionando, mas o descadastro não grava.
+
 ## v146 — "Marcar / desmarcar todos" em Mensagens (03/12/2026)
 - Em Admin > Mensagens, ao escolher "Escolher clientes manualmente" em "Para quem enviar", a lista ganhou a caixa **"Marcar / desmarcar todos"** (com contador "N marcados de M"). Respeita a busca: com um nome digitado, marca/desmarca só os que aparecem. A prévia de destinatários é atualizada de uma vez.
 - Corrigido junto: a busca da lista manual não deve tratar a nova caixa como cliente.

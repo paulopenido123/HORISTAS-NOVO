@@ -99,11 +99,12 @@ details.ajuste summary::-webkit-details-marker{display:none}
           <select name="saldo"><option value="">Todos</option><option value="com" {{ 'selected' if f.saldo == 'com' }}>Com saldo</option><option value="sem" {{ 'selected' if f.saldo == 'sem' }}>Sem saldo</option></select></label>
         <label class="fld">Dora
           <select name="dora"><option value="">Todos</option><option value="on" {{ 'selected' if f.dora == 'on' }}>Dora ON</option><option value="off" {{ 'selected' if f.dora == 'off' }}>Dora OFF</option></select></label>
+        <label class="chk"><input type="checkbox" name="marketing" value="bloqueados" {{ 'checked' if f.marketing == 'bloqueados' }}> Só quem não quer marketing</label>
       </div>
       <input type="text" name="busca" value="{{ busca }}" placeholder="Buscar por nome, telefone ou e-mail...">
       <button type="submit">Filtrar</button>
       <span class="res-qtd" id="res-qtd" title="Quantidade de clientes no resultado"><strong>{{ medicos|length }}</strong> encontrado{{ 's' if medicos|length != 1 else '' }}</span>
-      {% if busca or f.filtro or f.novos or f.sem_compra or f.sem_reserva or f.saldo or f.dora %}<a class="btn alt" href="{{ url_for('admin.clientes') }}">Limpar filtros</a>{% endif %}
+      {% if busca or f.filtro or f.novos or f.sem_compra or f.sem_reserva or f.saldo or f.dora or f.marketing %}<a class="btn alt" href="{{ url_for('admin.clientes') }}">Limpar filtros</a>{% endif %}
     </form>
     <div class="muted" style="margin:6px 0 10px;font-size:13px"><strong>{{ medicos|length }}</strong> cliente{{ 's' if medicos|length != 1 else '' }} encontrado{{ 's' if medicos|length != 1 else '' }}.
       Quem nunca comprou ou reservou conta a partir da data do cadastro; filtros de dias só consideram clientes ativos.</div>
@@ -154,6 +155,12 @@ details.ajuste summary::-webkit-details-marker{display:none}
               <input type="hidden" name="autorizado" value="1">
               <button type="submit" class="btn-autorizacao liberar"{% if m.exige_contrato and not m.contrato_assinado_em %} onclick="return confirm('{{ m.nome|e }} ainda NÃO assinou o contrato. Liberar mesmo assim? Ele vai poder reservar sem assinar.')"{% elif not docs.get(m.id) %} onclick="return confirm('{{ m.nome|e }} ainda não enviou o documento. Liberar o acesso mesmo assim?')"{% endif %}>Liberar acesso</button>
               {% endif %}
+            </form>
+            <form class="form-autorizacao" method="post" action="{{ url_for('admin.marketing_cliente', medico_id=m.id) }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}"><input type="hidden" name="volta" value="{{ volta }}">
+              {% if m.nao_receber_marketing %}<span class="status-tag bloqueado" title="Pediu para não receber marketing{% if m.nao_receber_marketing_origem %} ({{ m.nao_receber_marketing_origem }}){% endif %}">🚫 Não quer marketing</span>
+              <input type="hidden" name="bloquear" value="0"><button type="submit" class="btn-autorizacao liberar">Voltar a enviar marketing</button>
+              {% else %}<input type="hidden" name="bloquear" value="1"><button type="submit" class="btn-autorizacao bloquear" onclick="return confirm('{{ m.nome|e }} não receberá mais mensagens de marketing (campanhas em Mensagens). Confirmar?')">Não enviar marketing</button>{% endif %}
             </form>
           </td>
           <td data-label="Saldo Salas/Horas">

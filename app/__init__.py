@@ -15,6 +15,7 @@ from app.routes.termos import termos_bp
 from app.routes.api_dora import api_dora_bp
 from app.routes.api_financeiro import api_financeiro_bp
 from app.routes.recuperacao import recuperacao_bp
+from app.routes.descadastro import descadastro_bp
 from app.routes.api_lana import api_lana_bp
 
 
@@ -76,6 +77,7 @@ def create_app():
     app.register_blueprint(api_dora_bp)
     app.register_blueprint(api_financeiro_bp)
     app.register_blueprint(recuperacao_bp)
+    app.register_blueprint(descadastro_bp)   # v147: link de descadastro de marketing (público)
     app.register_blueprint(api_lana_bp)
 
     app.jinja_env.globals["LANA_HABILITADA"] = Config.LANA_HABILITADA  # v131: Lana suspensa (some do admin e do painel)
@@ -90,6 +92,7 @@ def create_app():
     # quem autentica é a API key (X-API-Key), não o token CSRF (ver
     # app/routes/api_dora.py _exigir_api_key).
     csrf.exempt(api_dora_bp)
+    csrf.exempt(descadastro_bp)  # v147: o link já é assinado e único por cliente; funciona mesmo sem cookie no celular
     csrf.exempt(api_lana_bp)  # v129: Lana (servidor->servidor, chave LANA_API_KEY)
 
     from flask import render_template

@@ -120,7 +120,8 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
                   imagens_inline: list[tuple] | None = None,
                   rodape_automatico: bool = True,
                   responder_para: str | None = None,
-                  copia_oculta: list[str] | None = None) -> bool:
+                  copia_oculta: list[str] | None = None,
+                  descadastro_url: str | None = None) -> bool:
     """
     Envia um email para uma lista de destinatários.
 
@@ -161,6 +162,8 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
     msg["Subject"] = assunto
     msg["From"] = Config.EMAIL_FROM
     msg["To"] = ", ".join(destinatarios)
+    if descadastro_url:   # v147: o Gmail/Outlook mostram "Cancelar inscrição" e ajudam a não cair no spam
+        msg["List-Unsubscribe"] = f"<{descadastro_url}>"
     if responder_para:
         msg["Reply-To"] = responder_para  # v121: respostas dos clientes vão para o e-mail de contato da Lifemax
 

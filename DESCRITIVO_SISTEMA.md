@@ -480,6 +480,10 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v146 — "Marcar / desmarcar todos" em Mensagens (03/12/2026)
+- Em Admin > Mensagens, ao escolher "Escolher clientes manualmente" em "Para quem enviar", a lista ganhou a caixa **"Marcar / desmarcar todos"** (com contador "N marcados de M"). Respeita a busca: com um nome digitado, marca/desmarca só os que aparecem. A prévia de destinatários é atualizada de uma vez.
+- Corrigido junto: a busca da lista manual não deve tratar a nova caixa como cliente.
+
 ## v145 — Campanha de marketing: envio um a um, modelos, saudação formal e contador (03/12/2026)
 - **Clientes > "Enviar mensagem para clientes marcados"** mudou: NÃO usa mais cópia oculta (campo e rota da v144 retirados). Os marcados chegam à tela Mensagens já selecionados (grupo "Escolher clientes manualmente") e o sistema envia **um médico por vez, a cada 15 segundos**, até acabar, cada um com o seu nome. A fila é conduzida pela própria tela: precisa ficar aberta; há botão "Parar envio", contagem regressiva e barra de progresso.
 - **Mensagens:** novo grupo **"Sem comprar E sem reservar há N dias"** (parou nas duas coisas); saudação **"Prezado(a) Dr(a). Nome completo,"** (padrão; tira "Dr./Dra." duplicado do cadastro) ou "Olá, primeiro nome!"; opção de rodapé "responda NÃO QUERO RECEBER" (marcada por padrão); **3 modelos de campanha** (texto + arte com a foto da Dora e o logo do WhatsApp, em `static/campanhas/modelo1..3.png`) que preenchem assunto, mensagem e arte.

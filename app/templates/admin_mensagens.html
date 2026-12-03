@@ -40,7 +40,8 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left
       <select id="grupo">{% for k, nome in grupos %}<option value="{{ k }}" {{ 'selected' if pre_ids and k == 'manual' else '' }}>{{ nome }}</option>{% endfor %}</select>
       <input type="number" id="dias" min="1" max="3650" placeholder="Número de dias" style="display:none;max-width:200px">
     </div>
-    <div class="manual" id="manual"><div style="padding:8px 12px;border-bottom:1px solid #eef3f5"><input type="text" id="busca-manual" placeholder="Buscar cliente..."></div>
+    <div class="manual" id="manual"><div style="padding:8px 12px;border-bottom:1px solid #eef3f5"><input type="text" id="busca-manual" placeholder="Buscar cliente...">
+      <label style="display:flex;gap:8px;align-items:center;padding:10px 0 2px;margin:0;font-weight:700;cursor:pointer"><input type="checkbox" id="marcar-todos"> Marcar / desmarcar todos <span class="muted" id="marcar-cont" style="font-weight:400"></span></label></div>
       {% for c in clientes %}<label data-nome="{{ c.nome|lower }}"><input type="checkbox" class="chk-cli" value="{{ c.id }}" {{ 'checked' if c.id in pre_ids else '' }}> {{ c.nome }} <span class="muted">{{ c.email or '(sem e-mail)' }}</span></label>{% endfor %}
     </div>
     <div class="muted" id="previa" style="margin-top:8px"></div>
@@ -112,7 +113,18 @@ async function atualizarPrevia() {
 $('grupo').addEventListener('change', atualizarPrevia);
 $('dias').addEventListener('input', () => { clearTimeout(window._t); window._t = setTimeout(atualizarPrevia, 400); });
 document.querySelectorAll('.chk-cli').forEach(c => c.addEventListener('change', atualizarPrevia));
-$('busca-manual').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll('#manual label').forEach(l => l.style.display = l.dataset.nome.includes(q) ? '' : 'none'); });
+$('busca-manual').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll('#manual label[data-nome]').forEach(l => l.style.display = l.dataset.nome.includes(q) ? '' : 'none'); });
+// v146: "Marcar / desmarcar todos" (só os clientes que estão visíveis na lista, respeitando a busca)
+function _visiveis() { return Array.from(document.querySelectorAll('#manual label[data-nome]')).filter(l => l.style.display !== 'none').map(l => l.querySelector('.chk-cli')); }
+function _atualizarMarcarTodos() {
+  const v = _visiveis(), n = v.filter(c => c.checked).length, t = $('marcar-todos');
+  t.checked = v.length > 0 && n === v.length; t.indeterminate = n > 0 && n < v.length;
+  $('marcar-cont').textContent = '(' + document.querySelectorAll('.chk-cli:checked').length + ' marcados de ' + document.querySelectorAll('.chk-cli').length + ')';
+}
+$('marcar-todos').addEventListener('change', () => { const marcar = $('marcar-todos').checked; _visiveis().forEach(c => { c.checked = marcar; }); _atualizarMarcarTodos(); atualizarPrevia(); });
+document.querySelectorAll('.chk-cli').forEach(c => c.addEventListener('change', _atualizarMarcarTodos));
+$('busca-manual').addEventListener('input', _atualizarMarcarTodos);
+_atualizarMarcarTodos();
 atualizarPrevia();
 $('btn-enviar').addEventListener('click', async () => {
   const assunto = $('assunto').value.trim(), msg = $('mensagem').value.trim(), res = $('resultado');

@@ -845,8 +845,8 @@ _GRUPOS_MENSAGEM = [
     ('novos', 'Entraram nos últimos N dias'),
     ('sem_compra', 'Sem comprar há N dias'),
     ('sem_reserva', 'Sem reservar há N dias'),
+    ('sem_ambos', 'Sem comprar E sem reservar há N dias'),
     ('manual', 'Escolher clientes manualmente'),
-    ('nenhum', 'Ninguém (usar só o campo "Receber cópia oculta")'),
 ]
 
 
@@ -855,8 +855,6 @@ def _clientes_para_mensagem(grupo: str, dias: int | None = None, ids: list[str] 
     from datetime import datetime, timedelta
     lista = [m for m in db.get_client().table('medicos').select('*').order('nome').execute().data if m.get('ativo')]
     agora = datetime.utcnow()
-    if grupo == 'nenhum':
-        return []
     if grupo == 'manual':
         escolhidos = set(ids or [])
         return [m for m in lista if m['id'] in escolhidos]
@@ -869,19 +867,50 @@ def _clientes_para_mensagem(grupo: str, dias: int | None = None, ids: list[str] 
     if grupo == 'novos':
         corte = agora - timedelta(days=dias or 30)
         return [m for m in lista if (_como_data(m.get('criado_em')) or datetime.min) >= corte]
-    if grupo in ('sem_compra', 'sem_reserva'):
+    if grupo in ('sem_compra', 'sem_reserva', 'sem_ambos'):
         if not dias:
             return []
-        chave = 'compra' if grupo == 'sem_compra' else 'reserva'
+        chaves = ('compra', 'reserva') if grupo == 'sem_ambos' else (('compra',) if grupo == 'sem_compra' else ('reserva',))
         atividades = _ultimas_atividades()
         corte = agora - timedelta(days=dias)
         saida = []
         for m in lista:
-            ref = atividades.get(m['id'], {}).get(chave) or _como_data(m.get('criado_em'))
-            if ref is not None and ref < corte:
+            # v145: "sem_ambos" = parado nas DUAS coisas (nem comprou nem reservou desde o corte; quem nunca fez conta desde o cadastro)
+            paradas = [(atividades.get(m['id'], {}).get(ch) or _como_data(m.get('criado_em'))) for ch in chaves]
+            if all(ref is not None and ref < corte for ref in paradas):
                 saida.append(m)
         return saida
     return lista  # 'todos'
+
+
+INTERVALO_ENVIO_SEG = 15   # v145: um médico por vez, a cada 15 segundos (a tela mantém a fila enquanto estiver aberta)
+
+# v145: modelos de campanha (texto + arte em static/campanhas). Cada linha vira um parágrafo; a saudação
+# "Prezado(a) Dr(a). Nome" é colocada pelo sistema.
+_MODELOS_CAMPANHA = [
+    {'k': '1', 'nome': 'Modelo 1 — Conheça a Dora', 'assunto': 'Conheça a Dora, a secretária virtual gratuita da Lifemax',
+     'texto': ('Sentimos a sua falta aqui na Lifemax Consultórios e queremos apresentar uma novidade pensada para o seu dia a dia: a Dora, a nossa secretária virtual de WhatsApp.\n'
+               'A Dora agenda as consultas dos seus pacientes online, 24 horas por dia, e o serviço é totalmente gratuito, sem nenhum custo para você.\n'
+               'Para começar, basta entrar no seu painel, abrir "Meus dados", ler e aceitar o termo de uso e ligar a Dora. Leva poucos minutos.\n'
+               'Venha também conhecer os nossos consultórios novos, com mais horários disponíveis. Será um prazer receber você.')},
+    {'k': '2', 'nome': 'Modelo 2 — Consultórios novos', 'assunto': 'Novos consultórios Lifemax, com mais horários para você',
+     'texto': ('Temos novidades na Lifemax Consultórios: novos consultórios disponíveis, com mais horários para você atender os seus pacientes.\n'
+               'Reserve por hora, direto pelo sistema, no dia e no horário que forem melhores para a sua agenda.\n'
+               'E tem mais: a Dora, a nossa secretária virtual de WhatsApp, agenda as consultas dos seus pacientes 24 horas por dia, totalmente grátis.\n'
+               'Entre no sistema e confira os horários livres. Estamos à disposição para ajudar.')},
+    {'k': '3', 'nome': 'Modelo 3 — Pacientes agendam sozinhos', 'assunto': 'Seus pacientes agendando sozinhos, pelo WhatsApp',
+     'texto': ('Faz um tempo que não nos vemos por aqui, e queremos muito ter você de volta à Lifemax Consultórios.\n'
+               'Conheça a Dora, a nossa secretária virtual: os seus pacientes conversam com ela pelo WhatsApp e agendam a consulta sozinhos, a qualquer hora do dia ou da noite, sem nenhum custo para você.\n'
+               'Ampliamos os nossos consultórios e agora há mais horários disponíveis para você atender.\n'
+               'Se precisar de qualquer coisa, é só responder este e-mail. Esperamos você!')},
+]
+_RODAPE_DESCADASTRO = 'Se você não quer mais receber mensagens como esta, responda este e-mail com NÃO QUERO RECEBER.'
+
+
+def _nome_sem_titulo(nome: str) -> str:
+    """"Dra. Maria Silva" -> "Maria Silva" (a saudação já leva "Dr(a).")."""
+    import re
+    return re.sub(r'^\s*(dr\.?|dra\.?|doutor(a)?\.?)\s+', '', (nome or '').strip(), flags=re.I).strip()
 
 
 def _smtp_configurado() -> bool:
@@ -900,25 +929,12 @@ def mensagens():
         historico, historico_ok = [], False
     clientes = [{'id': m['id'], 'nome': m.get('nome'), 'email': m.get('email') or ''}
                 for m in db.get_client().table('medicos').select('id,nome,email,ativo').order('nome').execute().data if m.get('ativo')]
-    # v144: vindo de Clientes ("Enviar mensagem para clientes marcados"), os e-mails dos marcados já entram no campo
-    # "Receber cópia oculta" (os que não têm e-mail cadastrado são avisados).
-    pre_emails, pre_sem_email = [], []
-    if request.method == 'POST':
-        vistos = set()
-        for mid in request.form.getlist('ids')[:2000]:
-            m = db.get_medico_by_id(mid)
-            if not m:
-                continue
-            e = (m.get('email') or '').strip()
-            if not e:
-                pre_sem_email.append(m.get('nome') or '')
-            elif e.lower() not in vistos:
-                vistos.add(e.lower())
-                pre_emails.append(e)
+    # v145: vindo de Clientes ("Enviar mensagem para clientes marcados"), os marcados já entram selecionados em
+    # "Escolher clientes manualmente" e o envio sai UM A UM, a cada 15 segundos (sem cópia oculta).
+    pre_ids = request.form.getlist('ids')[:2000] if request.method == 'POST' else []
     return render_template('admin_mensagens.html', grupos=_GRUPOS_MENSAGEM, clientes=clientes, historico=historico,
                            historico_ok=historico_ok, smtp_ok=_smtp_configurado(), remetente=Config.EMAIL_FROM,
-                           resposta=Config.EMAIL_RESPOSTA, contato=Config.EMAIL_CONTATO,
-                           pre_emails=pre_emails, pre_sem_email=pre_sem_email, veio_de_clientes=(request.method == 'POST'))
+                           resposta=Config.EMAIL_RESPOSTA, pre_ids=pre_ids, modelos=_MODELOS_CAMPANHA, intervalo=INTERVALO_ENVIO_SEG)
 
 
 @admin_bp.route('/mensagens/testar-smtp', methods=['POST'])
@@ -944,63 +960,7 @@ def mensagens_previa():
     sel = _clientes_para_mensagem(grupo, dias, request.args.getlist('ids'))
     com_email = [m for m in sel if (m.get('email') or '').strip()]
     return jsonify({'total': len(sel), 'com_email': len(com_email), 'sem_email': [m['nome'] for m in sel if not (m.get('email') or '').strip()][:30],
-                    'ids': [m['id'] for m in com_email], 'precisa_dias': grupo in ('sem_compra', 'sem_reserva') and not dias})
-
-
-@admin_bp.route('/mensagens/enviar-oculta', methods=['POST'])
-@_admin
-def mensagens_enviar_oculta():
-    """v144: UM e-mail para o endereço de contato da Lifemax (visível) com todos os clientes em CÓPIA OCULTA -- os clientes
-    não veem os e-mails uns dos outros. A tela manda em lotes de até 50 endereços (limite de destinatários dos provedores)."""
-    import re
-    from app.services import email_service
-    if not _smtp_configurado():
-        return jsonify({'erro': 'O envio de e-mails ainda não está configurado no Render (SMTP).'}), 400
-    assunto = (request.form.get('assunto') or '').strip()
-    mensagem = (request.form.get('mensagem') or '').strip()
-    if not assunto or not mensagem:
-        return jsonify({'erro': 'Preencha o assunto e a mensagem.'}), 400
-    padrao = re.compile(r'^[^@\s,;<>]+@[^@\s,;<>]+\.[^@\s,;<>]+$')
-    emails, invalidos, vistos = [], [], set()
-    for bruto in request.form.getlist('emails'):
-        for e in re.split(r'[;,\s]+', bruto or ''):
-            e = e.strip()
-            if not e:
-                continue
-            if not padrao.match(e):
-                invalidos.append(e)
-            elif e.lower() not in vistos:
-                vistos.add(e.lower())
-                emails.append(e)
-    if not emails:
-        return jsonify({'erro': 'Nenhum e-mail válido na cópia oculta.', 'invalidos': invalidos}), 400
-    if len(emails) > 60:
-        return jsonify({'erro': 'No máximo 60 endereços por envio; a tela divide em lotes automaticamente.'}), 400
-    foto = request.files.get('imagem')
-    imagens = None
-    if foto and foto.filename:
-        if not (foto.mimetype or '').startswith('image/'):
-            return jsonify({'erro': 'O arquivo anexado precisa ser uma imagem.'}), 400
-        dados = foto.read()
-        if len(dados) > 3 * 1024 * 1024:
-            return jsonify({'erro': 'A imagem passa de 3 MB.'}), 400
-        imagens = [('msg0', dados, foto.mimetype)]
-    esc = email_service._esc
-    paragrafos = ''.join(f'<p style="margin:0 0 12px">{esc(l)}</p>' for l in mensagem.splitlines() if l.strip())
-    img_html = '<p><img src="cid:msg0" style="max-width:100%;border-radius:8px"></p>' if imagens else ''
-    corpo = (f'<div style="font-family:Arial,sans-serif;color:#102A43;max-width:560px;font-size:15px;line-height:1.55">'
-             f'<p style="margin:0 0 12px">Olá!</p>{img_html}{paragrafos}'
-             f'<p style="margin:22px 0 0;color:#33566a">Equipe Lifemax Consultórios<br>'
-             f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or Config.EMAIL_CONTATO)}).</span></p></div>')
-    try:
-        ok = email_service.enviar_email([Config.EMAIL_CONTATO], assunto, corpo, imagens_inline=imagens, rodape_automatico=False,
-                                        responder_para=Config.EMAIL_RESPOSTA or Config.EMAIL_CONTATO, copia_oculta=emails)
-    except Exception as e:
-        print(f'[mensagens] cópia oculta falhou: {type(e).__name__}: {e}', flush=True)
-        ok = False
-    if not ok:
-        return jsonify({'erro': 'Não consegui enviar este lote. Veja o motivo em "Últimos envios".', 'invalidos': invalidos}), 502
-    return jsonify({'enviados': len(emails), 'invalidos': invalidos})
+                    'ids': [m['id'] for m in com_email], 'precisa_dias': grupo in ('sem_compra', 'sem_reserva', 'sem_ambos') and not dias})
 
 
 @admin_bp.route('/mensagens/enviar', methods=['POST'])
@@ -1018,6 +978,7 @@ def mensagens_enviar():
         return jsonify({'erro': 'Preencha o assunto e a mensagem.'}), 400
     foto = request.files.get('imagem')
     imagens = None
+    arte = (request.form.get('arte') or '').strip()
     if foto and foto.filename:
         if not (foto.mimetype or '').startswith('image/'):
             return jsonify({'erro': 'O arquivo anexado precisa ser uma imagem.'}), 400
@@ -1025,7 +986,15 @@ def mensagens_enviar():
         if len(dados) > 3 * 1024 * 1024:
             return jsonify({'erro': 'A imagem passa de 3 MB.'}), 400
         imagens = [('msg0', dados, foto.mimetype)]
+    elif arte in ('1', '2', '3'):   # v145: arte pronta do modelo de campanha
+        import os
+        caminho = os.path.join(os.path.dirname(os.path.dirname(__file__)), 'static', 'campanhas', f'modelo{arte}.png')
+        if os.path.exists(caminho):
+            with open(caminho, 'rb') as fh:
+                imagens = [('msg0', fh.read(), 'image/png')]
     esc = email_service._esc
+    formal = (request.form.get('saudacao') or 'formal') != 'ola'
+    descadastro = request.form.get('descadastro', '1') != '0'
     paragrafos = ''.join(f'<p style="margin:0 0 12px">{esc(l)}</p>' for l in mensagem.splitlines() if l.strip())
     img_html = '<p><img src="cid:msg0" style="max-width:100%;border-radius:8px"></p>' if imagens else ''
     enviados, falhas, sem_email = [], [], []
@@ -1037,11 +1006,17 @@ def mensagens_enviar():
         if not email:
             sem_email.append(m['nome'])
             continue
-        primeiro = (m.get('nome') or '').replace('Dra.', '').replace('Dr.', '').strip().split(' ')[0]
+        completo = _nome_sem_titulo(m.get('nome'))
+        primeiro = completo.split(' ')[0] if completo else ''
+        if formal:   # v145: "Prezado(a) Dr(a). Nome Completo" (neutro, serve para homem e mulher)
+            saud = f'Prezado(a) Dr(a). {esc(completo)},' if completo else 'Prezado(a) Doutor(a),'
+        else:
+            saud = f'Olá{", " + esc(primeiro) if primeiro else ""}!'
+        rodape_desc = f'<br><span style="color:#8497A3;font-size:12px">{_RODAPE_DESCADASTRO}</span>' if descadastro else ''
         corpo = (f'<div style="font-family:Arial,sans-serif;color:#102A43;max-width:560px;font-size:15px;line-height:1.55">'
-                 f'<p style="margin:0 0 12px">Olá{", " + esc(primeiro) if primeiro else ""}!</p>{img_html}{paragrafos}'
+                 f'<p style="margin:0 0 12px">{saud}</p>{img_html}{paragrafos}'
                  f'<p style="margin:22px 0 0;color:#33566a">Equipe Lifemax Consultórios<br>'
-                 f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or "")}).</span></p></div>')
+                 f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or "")}).</span>{rodape_desc}</p></div>')
         try:
             ok = email_service.enviar_email([email], assunto, corpo, imagens_inline=imagens, rodape_automatico=False,
                                             responder_para=Config.EMAIL_RESPOSTA)

@@ -38,6 +38,7 @@ details.ajuste summary::-webkit-details-marker{display:none}
 .filtros input[type=checkbox]{width:18px;height:18px}
 .filtros .chip{padding:7px 12px;border-radius:999px;background:#E6EEF2;color:#082A3D;font-weight:700;font-size:13px;text-decoration:none}
 .filtros .chip.on{background:#0EA5A0;color:#fff}
+.res-qtd{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:#D8F1EF;color:#0B3A57;font-size:14px;white-space:nowrap}.res-qtd strong{font-size:16px;color:#0C8B87}
 .barra-sel{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:0 0 12px;padding:10px 14px;background:#EAF5F6;border-radius:12px}
 .barra-sel .sel-todos{display:inline-flex;align-items:center;gap:8px;font-weight:700;font-size:14px;margin:0;cursor:pointer}
 .sel-cli,#sel-todos{width:16px;height:16px;accent-color:#0EA5A0;cursor:pointer;vertical-align:middle;margin:0 4px 0 0;flex:none}
@@ -101,6 +102,7 @@ details.ajuste summary::-webkit-details-marker{display:none}
       </div>
       <input type="text" name="busca" value="{{ busca }}" placeholder="Buscar por nome, telefone ou e-mail...">
       <button type="submit">Filtrar</button>
+      <span class="res-qtd" id="res-qtd" title="Quantidade de clientes no resultado"><strong>{{ medicos|length }}</strong> encontrado{{ 's' if medicos|length != 1 else '' }}</span>
       {% if busca or f.filtro or f.novos or f.sem_compra or f.sem_reserva or f.saldo or f.dora %}<a class="btn alt" href="{{ url_for('admin.clientes') }}">Limpar filtros</a>{% endif %}
     </form>
     <div class="muted" style="margin:6px 0 10px;font-size:13px"><strong>{{ medicos|length }}</strong> cliente{{ 's' if medicos|length != 1 else '' }} encontrado{{ 's' if medicos|length != 1 else '' }}.

@@ -480,6 +480,12 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v145 — Campanha de marketing: envio um a um, modelos, saudação formal e contador (03/12/2026)
+- **Clientes > "Enviar mensagem para clientes marcados"** mudou: NÃO usa mais cópia oculta (campo e rota da v144 retirados). Os marcados chegam à tela Mensagens já selecionados (grupo "Escolher clientes manualmente") e o sistema envia **um médico por vez, a cada 15 segundos**, até acabar, cada um com o seu nome. A fila é conduzida pela própria tela: precisa ficar aberta; há botão "Parar envio", contagem regressiva e barra de progresso.
+- **Mensagens:** novo grupo **"Sem comprar E sem reservar há N dias"** (parou nas duas coisas); saudação **"Prezado(a) Dr(a). Nome completo,"** (padrão; tira "Dr./Dra." duplicado do cadastro) ou "Olá, primeiro nome!"; opção de rodapé "responda NÃO QUERO RECEBER" (marcada por padrão); **3 modelos de campanha** (texto + arte com a foto da Dora e o logo do WhatsApp, em `static/campanhas/modelo1..3.png`) que preenchem assunto, mensagem e arte.
+- **Contador do filtro:** ao lado de "Filtrar" (Clientes) e de "Aplicar filtros" (Relatórios: agendamentos, transações, não faturadas) aparece "N encontrados".
+- O envio em massa passou a ter o mesmo intervalo de 15 s para qualquer grupo (evita bloqueio por spam).
+
 ## v144 — Enviar mensagem para clientes marcados, com cópia oculta (02/12/2026)
 - **Admin > Clientes:** caixinha pequena em cada cliente, "Selecionar todos da lista abaixo" no topo (marca só os clientes visíveis, já com os filtros) e o botão **"Enviar mensagem para clientes marcados"**, que abre a tela Mensagens.
 - **Admin > Mensagens:** novo campo **"Receber cópia oculta"** abaixo de "Para quem enviar", já preenchido com os e-mails dos marcados (quem não tem e-mail é avisado). Opção "Ninguém" em "Para quem enviar" para usar só esse campo.

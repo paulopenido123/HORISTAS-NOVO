@@ -39,6 +39,7 @@
   .tag-op,.tag-tipo,.tag-nf{display:inline-block;font-size:12.5px;font-weight:800;padding:4px 12px;border-radius:99px;white-space:nowrap}
   .tag-op.agendamento,.tag-nf.emitida,.tag-nf.enviada{background:#D6F0E1;color:#1D7F4B}
   .tag-op.cancelamento,.tag-nf.nao_emitida{background:#FAD6D2;color:#C62A1B}
+  .res-qtd{display:inline-flex;align-items:center;gap:5px;padding:7px 14px;border-radius:999px;background:#D8F1EF;color:#0B3A57;font-size:14px;white-space:nowrap}.res-qtd strong{font-size:16px;color:#0C8B87}
   .tag-tipo{background:var(--mint);color:#0B6E6A}
   .tag-tipo.cancelamento{background:#FAD6D2;color:#C62A1B}
   .vazio{color:#8AA0A9;font-size:14px;padding:20px 0;text-align:center}
@@ -268,6 +269,7 @@
       </div>
 
       <button type="submit">Aplicar filtros</button>
+      {% if linhas is defined and linhas is not none and tipo in ('agendamentos', 'transacoes', 'nao_faturadas') %}<span class="res-qtd"><strong>{{ linhas|length }}</strong> encontrado{{ 's' if linhas|length != 1 else '' }}</span>{% endif %}
       <a class="btn-limpar" href="{{ url_for('admin.relatorios', tipo=tipo) }}">Limpar filtros</a>
     </form>
 

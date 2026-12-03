@@ -37,24 +37,31 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left
     <h2>Nova mensagem</h2>
     <label class="t">Para quem enviar</label>
     <div class="linha">
-      <select id="grupo" data-inicial="{{ 'nenhum' if veio_de_clientes else '' }}">{% for k, nome in grupos %}<option value="{{ k }}">{{ nome }}</option>{% endfor %}</select>
+      <select id="grupo">{% for k, nome in grupos %}<option value="{{ k }}" {{ 'selected' if pre_ids and k == 'manual' else '' }}>{{ nome }}</option>{% endfor %}</select>
       <input type="number" id="dias" min="1" max="3650" placeholder="Número de dias" style="display:none;max-width:200px">
     </div>
     <div class="manual" id="manual"><div style="padding:8px 12px;border-bottom:1px solid #eef3f5"><input type="text" id="busca-manual" placeholder="Buscar cliente..."></div>
-      {% for c in clientes %}<label data-nome="{{ c.nome|lower }}"><input type="checkbox" class="chk-cli" value="{{ c.id }}"> {{ c.nome }} <span class="muted">{{ c.email or '(sem e-mail)' }}</span></label>{% endfor %}
+      {% for c in clientes %}<label data-nome="{{ c.nome|lower }}"><input type="checkbox" class="chk-cli" value="{{ c.id }}" {{ 'checked' if c.id in pre_ids else '' }}> {{ c.nome }} <span class="muted">{{ c.email or '(sem e-mail)' }}</span></label>{% endfor %}
     </div>
     <div class="muted" id="previa" style="margin-top:8px"></div>
-    <label class="t" for="oculta">Receber cópia oculta</label>
-    {% if veio_de_clientes %}<div class="aviso ok" style="margin:6px 0">✅ {{ pre_emails|length }} e-mail{{ 's' if pre_emails|length != 1 }} de clientes marcados {{ 'foi colocado' if pre_emails|length == 1 else 'foram colocados' }} abaixo.{% if pre_sem_email %} <strong>Sem e-mail cadastrado (não entram):</strong> {{ pre_sem_email|join(', ') }}.{% endif %}</div>{% endif %}
-    <textarea id="oculta" style="min-height:90px" placeholder="Um e-mail por linha (ou separados por vírgula). Pode digitar mais endereços aqui.">{{ pre_emails|join('\n') }}</textarea>
-    <div class="muted" id="oculta-info" style="margin-top:6px"></div>
+    {% if pre_ids %}<div class="aviso ok" style="margin-top:12px">✅ Clientes marcados em <strong>Clientes</strong> já estão selecionados acima. O envio sai <strong>um médico por vez, a cada {{ intervalo }} segundos</strong> (sem cópia oculta: cada um recebe o seu e-mail, com o seu nome).</div>{% endif %}
+    <label class="t" for="modelo">Modelo de campanha (opcional)</label>
+    <select id="modelo"><option value="">— Escrever do zero —</option>{% for m in modelos %}<option value="{{ m.k }}">{{ m.nome }}</option>{% endfor %}</select>
+    <div class="linha" style="margin-top:10px">
+      <div><label class="t" for="saudacao" style="margin-top:0">Saudação</label>
+        <select id="saudacao"><option value="formal">Prezado(a) Dr(a). Nome completo,</option><option value="ola">Olá, primeiro nome!</option></select></div>
+      <div><label class="t" for="arte" style="margin-top:0">Arte do e-mail</label>
+        <select id="arte"><option value="">Nenhuma (ou a imagem que eu anexar abaixo)</option>{% for m in modelos %}<option value="{{ m.k }}">Arte do {{ m.nome.split(' — ')[0]|lower }}</option>{% endfor %}</select></div>
+    </div>
+    <label style="display:flex;gap:8px;align-items:center;margin-top:10px;font-weight:400"><input type="checkbox" id="descadastro" checked style="width:auto"> Incluir no rodapé o aviso “responda NÃO QUERO RECEBER”</label>
     <label class="t" for="assunto">Assunto</label>
     <input type="text" id="assunto" maxlength="150" placeholder="Ex.: Novidades da Lifemax">
     <label class="t" for="mensagem">Mensagem</label>
-    <textarea id="mensagem" placeholder="Escreva a mensagem. Cada linha vira um parágrafo. O sistema coloca &quot;Olá, [primeiro nome]!&quot; no começo e a assinatura da equipe no final."></textarea>
+    <textarea id="mensagem" placeholder="Escreva a mensagem. Cada linha vira um parágrafo. O sistema coloca a saudação com o nome do médico no começo e a assinatura da equipe no final."></textarea>
     <label class="t" for="imagem">Imagem (opcional, até 3 MB)</label>
     <input type="file" id="imagem" accept="image/*">
-    <div style="margin-top:16px"><button type="button" class="btn" id="btn-enviar" {{ '' if smtp_ok else 'disabled' }}>Enviar mensagem</button></div>
+    <div style="margin-top:16px;display:flex;gap:10px;flex-wrap:wrap"><button type="button" class="btn" id="btn-enviar" {{ '' if smtp_ok else 'disabled' }}>Enviar mensagem</button>
+      <button type="button" class="btn alt" id="btn-parar" style="display:none">⏸ Parar envio</button></div>
     <div class="prog" id="prog"><i></i></div>
     <div id="resultado" class="muted" style="margin-top:8px"></div>
   </div>
@@ -91,27 +98,9 @@ function params() {
   return p;
 }
 let ids = [];
-if ($('grupo').dataset.inicial) $('grupo').value = $('grupo').dataset.inicial;
-function emailsOcultos() {
-  const vistos = new Set(), out = [], inval = [];
-  ($('oculta').value || '').split(/[;,\s]+/).map(x => x.trim()).filter(Boolean).forEach(e => {
-    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { inval.push(e); return; }
-    if (!vistos.has(e.toLowerCase())) { vistos.add(e.toLowerCase()); out.push(e); }
-  });
-  return {out, inval};
-}
-function atualizarOculta() {
-  const {out, inval} = emailsOcultos();
-  let t = '';
-  if (out.length) t = 'Modo cópia oculta: será enviado 1 e-mail para {{ contato }} e os ' + out.length + ' endereço' + (out.length !== 1 ? 's' : '') + ' acima recebem em cópia oculta (ninguém vê o e-mail dos outros)' + (out.length > 50 ? ', em lotes de 50' : '') + '. O grupo escolhido acima é ignorado.';
-  if (inval.length) t += ' E-mails inválidos (serão ignorados): ' + inval.join(', ') + '.';
-  $('oculta-info').textContent = t;
-}
-$('oculta').addEventListener('input', atualizarOculta);
 async function atualizarPrevia() {
   const g = $('grupo').value;
-  if (g === 'nenhum') { $('previa').textContent = ''; $('dias').style.display = 'none'; $('manual').style.display = 'none'; ids = []; return; }
-  $('dias').style.display = ['novos', 'sem_compra', 'sem_reserva'].includes(g) ? '' : 'none';
+  $('dias').style.display = ['novos', 'sem_compra', 'sem_reserva', 'sem_ambos'].includes(g) ? '' : 'none';
   if (g === 'novos' && !$('dias').value) $('dias').value = 30;
   $('manual').style.display = g === 'manual' ? 'block' : 'none';
   const r = await (await fetch('{{ url_for("admin.mensagens_previa") }}?' + params())).json();
@@ -124,49 +113,44 @@ $('grupo').addEventListener('change', atualizarPrevia);
 $('dias').addEventListener('input', () => { clearTimeout(window._t); window._t = setTimeout(atualizarPrevia, 400); });
 document.querySelectorAll('.chk-cli').forEach(c => c.addEventListener('change', atualizarPrevia));
 $('busca-manual').addEventListener('input', (e) => { const q = e.target.value.toLowerCase(); document.querySelectorAll('#manual label').forEach(l => l.style.display = l.dataset.nome.includes(q) ? '' : 'none'); });
-atualizarPrevia(); atualizarOculta();
+atualizarPrevia();
 $('btn-enviar').addEventListener('click', async () => {
   const assunto = $('assunto').value.trim(), msg = $('mensagem').value.trim(), res = $('resultado');
-  const oc = emailsOcultos().out;
-  if (oc.length) {   // v144: 1 e-mail para o contato da Lifemax, clientes em cópia oculta (lotes de 50)
-    if (!assunto || !msg) { res.style.color = '#B33'; res.textContent = 'Preencha o assunto e a mensagem.'; return; }
-    const lotes = Math.ceil(oc.length / 50);
-    if (!confirm('Enviar esta mensagem para ' + oc.length + ' endereço' + (oc.length !== 1 ? 's' : '') + ' em cópia oculta' + (lotes > 1 ? ' (' + lotes + ' e-mails de até 50)' : '') + '?')) return;
-    const btn = $('btn-enviar'); btn.disabled = true; $('prog').style.display = 'block'; res.style.color = '#55707C';
-    let feitos = 0;
-    for (let i = 0; i < oc.length; i += 50) {
-      const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('assunto', assunto); fd.append('mensagem', msg);
-      oc.slice(i, i + 50).forEach(e => fd.append('emails', e));
-      if ($('imagem').files[0]) fd.append('imagem', $('imagem').files[0]);
-      try {
-        const r = await fetch('{{ url_for("admin.mensagens_enviar_oculta") }}', {method: 'POST', body: fd, headers: {'X-CSRFToken': CSRF}}); const d = await r.json();
-        if (!r.ok) { res.style.color = '#B33'; res.textContent = (d.erro || 'Erro ao enviar.') + ' Já enviados: ' + feitos + ' de ' + oc.length + '.'; btn.disabled = false; return; }
-        feitos += d.enviados;
-      } catch (e) { res.style.color = '#B33'; res.textContent = 'Erro de conexão. Já enviados: ' + feitos + ' de ' + oc.length + '.'; btn.disabled = false; return; }
-      $('prog').firstElementChild.style.width = Math.min(100, Math.round((i + 50) / oc.length * 100)) + '%';
-    }
-    res.style.color = '#0B7B45'; res.textContent = 'Concluído: ' + feitos + ' endereço' + (feitos !== 1 ? 's' : '') + ' em cópia oculta. Atualize a página para ver o histórico.';
-    btn.disabled = false; return;
-  }
   if (!ids.length) { res.style.color = '#B33'; res.textContent = 'Nenhum cliente com e-mail neste grupo.'; return; }
   if (!assunto || !msg) { res.style.color = '#B33'; res.textContent = 'Preencha o assunto e a mensagem.'; return; }
-  if (!confirm('Enviar esta mensagem para ' + ids.length + ' cliente' + (ids.length !== 1 ? 's' : '') + '?')) return;
-  const btn = $('btn-enviar'); btn.disabled = true; $('prog').style.display = 'block'; res.style.color = '#55707C';
+  const INTERVALO = {{ intervalo }};
+  const total = ids.length, aviso = 'Serão ' + total + ' e-mail' + (total !== 1 ? 's' : '') + ', um médico por vez, a cada ' + INTERVALO + ' segundos (cerca de ' + Math.ceil(total * INTERVALO / 60) + ' min). Mantenha esta página aberta até terminar.';
+  if (!confirm('Enviar esta mensagem para ' + total + ' cliente' + (total !== 1 ? 's' : '') + '?\n\n' + aviso)) return;
+  const btn = $('btn-enviar'), parar = $('btn-parar'); btn.disabled = true; parar.style.display = ''; $('prog').style.display = 'block'; res.style.color = '#55707C';
+  window._parar = false; parar.onclick = () => { window._parar = true; parar.disabled = true; };
+  window.onbeforeunload = () => (window._enviando ? 'O envio ainda está em andamento.' : undefined); window._enviando = true;
   const tot = {env: 0, falhas: [], sem: []};
-  for (let i = 0; i < ids.length; i += 8) {
-    const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('assunto', assunto); fd.append('mensagem', msg);
-    ids.slice(i, i + 8).forEach(id => fd.append('ids', id));
+  const dorme = (ms) => new Promise(r => setTimeout(r, ms));
+  let feitos = 0;
+  for (const id of ids.slice()) {
+    if (window._parar) break;
+    const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('assunto', assunto); fd.append('mensagem', msg); fd.append('ids', id);
+    fd.append('saudacao', $('saudacao').value); fd.append('arte', $('arte').value); fd.append('descadastro', $('descadastro').checked ? '1' : '0');
     if ($('imagem').files[0]) fd.append('imagem', $('imagem').files[0]);
     try {
       const r = await fetch('{{ url_for("admin.mensagens_enviar") }}', {method: 'POST', body: fd, headers: {'X-CSRFToken': CSRF}}); const d = await r.json();
-      if (!r.ok) { res.style.color = '#B33'; res.textContent = d.erro || 'Erro ao enviar.'; btn.disabled = false; return; }
+      if (!r.ok) { res.style.color = '#B33'; res.textContent = (d.erro || 'Erro ao enviar.') + ' Enviados até aqui: ' + tot.env + '.'; break; }
       tot.env += d.enviados.length; tot.falhas.push(...d.falhas); tot.sem.push(...d.sem_email);
-    } catch (e) { res.style.color = '#B33'; res.textContent = 'Erro de conexão. Envios feitos até aqui: ' + tot.env; btn.disabled = false; return; }
-    $('prog').firstElementChild.style.width = Math.min(100, Math.round((i + 8) / ids.length * 100)) + '%';
-    res.textContent = 'Enviando... ' + tot.env + ' de ' + ids.length;
+    } catch (e) { res.style.color = '#B33'; res.textContent = 'Erro de conexão. Envios feitos até aqui: ' + tot.env; break; }
+    feitos++;
+    $('prog').firstElementChild.style.width = Math.round(feitos / total * 100) + '%';
+    for (let seg = INTERVALO; seg > 0 && feitos < total && !window._parar; seg--) {
+      res.style.color = '#55707C'; res.textContent = 'Enviados: ' + feitos + ' de ' + total + '. Próximo e-mail em ' + seg + ' s…';
+      await dorme(1000);
+    }
   }
+  window._enviando = false; window.onbeforeunload = null; parar.style.display = 'none'; parar.disabled = false;
+  const parou = window._parar && feitos < total;
   res.style.color = tot.falhas.length ? '#B33' : '#0B7B45';
-  res.textContent = 'Concluído: ' + tot.env + ' enviado' + (tot.env !== 1 ? 's' : '') + (tot.falhas.length ? '; falharam: ' + tot.falhas.join(', ') : '') + (tot.sem.length ? '; sem e-mail: ' + tot.sem.join(', ') : '') + '. Atualize a página para ver o histórico.';
+  res.textContent = (parou ? 'Envio interrompido: ' : 'Concluído: ') + tot.env + ' enviado' + (tot.env !== 1 ? 's' : '') + (tot.falhas.length ? '; falharam: ' + tot.falhas.join(', ') : '') + (tot.sem.length ? '; sem e-mail: ' + tot.sem.join(', ') : '') + '. Atualize a página para ver o histórico.';
   btn.disabled = false;
 });
+// v145: modelos de campanha preenchem assunto, mensagem e arte
+const MODELOS = {{ modelos|tojson }};
+$('modelo').addEventListener('change', () => { const m = MODELOS.find(x => x.k === $('modelo').value); if (!m) return; $('assunto').value = m.assunto; $('mensagem').value = m.texto; $('arte').value = m.k; });
 </script></body></html>

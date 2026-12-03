@@ -480,6 +480,10 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v151
+- **SEO (domínio horistas.lifemaxconsultorios.com.br):** `<meta name="robots" content="noindex, nofollow">` no `<head>` do login, do primeiro acesso e de todas as páginas de administração (`admin_*.html`, 25 arquivos); `<link rel="canonical" href="https://lifemaxconsultorios.com.br/horistas/">` na página inicial pública. Não existe robots.txt, e nada é bloqueado por ele (as páginas precisam ser rastreáveis para o Google ler o noindex).
+- Sem SQL novo.
+
 ## v150
 - **Limite de envio do e-mail (HostGator/Titan):** em 03/12/2026 o servidor recusou com "Sender Hourly Quota Exceeded ... sent_emails=50 out of limit=50" (limite de 50 e-mails por hora da conta contato@lifemaxconsultorios.com.br). O intervalo padrão do envio em Mensagens passou de 15 s para **80 s (45 por hora)**; pode ser trocado no Render pela variável `INTERVALO_ENVIO_SEG`.
 - A tela Mensagens **para sozinha após 2 falhas seguidas**, mostra o motivo exato do servidor, o horário em que ele libera novos envios (lido da própria mensagem de erro, em horário de Brasília) e quantos/quais não chegaram a ser tentados.

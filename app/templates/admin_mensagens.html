@@ -21,7 +21,7 @@ table{width:100%;border-collapse:collapse;font-size:13.5px}th,td{text-align:left
 {% with titulo='Mensagens', subtitulo='E-mail da Lifemax para os clientes', ativo='mensagens' %}{% include '_admin_topo.html' %}{% endwith %}
 <div class="wrap">
   {% if smtp_ok %}
-  <div class="aviso ok">✅ Envio de e-mails configurado. As mensagens saem de <strong>{{ remetente }}</strong>{% if resposta %} e as respostas dos clientes chegam em <strong>{{ resposta }}</strong>{% endif %}.</div>
+  <div class="aviso ok">✅ Envio de e-mails configurado. As mensagens saem de <strong>{{ remetente }}</strong>.</div>
   {% else %}
   <div class="aviso erro"><strong>O envio de e-mails ainda não está configurado no Render.</strong> Enquanto isso, nada será enviado. Configure as variáveis <code>SMTP_HOST</code>, <code>SMTP_PORT</code>, <code>SMTP_USER</code>, <code>SMTP_PASSWORD</code> e <code>EMAIL_FROM</code> (passo a passo entregue junto com esta versão) e a aba passa a funcionar.</div>
   {% endif %}

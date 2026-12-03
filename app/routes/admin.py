@@ -921,7 +921,7 @@ _MODELOS_CAMPANHA = [
      'texto': ('Faz um tempo que não nos vemos por aqui, e queremos muito ter você de volta à Lifemax Consultórios.\n'
                'Conheça a Dora, a nossa secretária virtual: os seus pacientes conversam com ela pelo WhatsApp e agendam a consulta sozinhos, a qualquer hora do dia ou da noite, sem nenhum custo para você.\n'
                'Além disso, ampliamos os nossos consultórios e agora há mais horários disponíveis para você atender.\n'
-               'Se precisar de qualquer coisa, é só responder este e-mail. Esperamos você!')},
+               'Se precisar de qualquer coisa, fale com a Lana, no WhatsApp 31-99004-3853. Esperamos você!')},
 ]
 
 
@@ -1043,10 +1043,10 @@ def mensagens_enviar():
         corpo = (f'<div style="font-family:Arial,sans-serif;color:#102A43;max-width:560px;font-size:15px;line-height:1.55">'
                  f'<p style="margin:0 0 12px">{saud}</p>{img_html}{paragrafos}'
                  f'<p style="margin:22px 0 0;color:#33566a">Equipe Lifemax Consultórios<br>'
-                 f'<span style="color:#62788A;font-size:13px">Para falar conosco, basta responder este e-mail ({esc(Config.EMAIL_RESPOSTA or "")}).</span>{rodape_desc}</p></div>')
+                 f'{rodape_desc}</p></div>')
         try:
             ok = email_service.enviar_email([email], assunto, corpo, imagens_inline=imagens, rodape_automatico=False,
-                                            responder_para=Config.EMAIL_RESPOSTA, descadastro_url=link_desc)
+                                            descadastro_url=link_desc)
         except Exception:
             ok = False
         (enviados if ok else falhas).append(m['nome'])

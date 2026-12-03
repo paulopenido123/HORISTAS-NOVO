@@ -480,6 +480,11 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v149
+- **Aviso de e-mail automático em TODOS os e-mails enviados pelo sistema** (campanhas, cobranças, confirmações, teste de SMTP): "Este é um e-mail automático, não responda para este e-mail. Use os canais de contato disponíveis na nossa página www.lifemaxconsultorios.com.br ou pelo WhatsApp da Lana, nossa secretária disponível para clientes 24 horas por dia (WhatsApp 31-99004-3853)". O texto fica em `RODAPE_EMAIL_AUTOMATICO` (`email_service.py`), é sempre acrescentado (o parâmetro `rodape_automatico` não desliga mais) e nunca duplica.
+- Campanhas de Mensagens: removidos "basta responder este e-mail" e o cabeçalho Reply-To; o texto do Modelo 3 manda falar com a Lana.
+- Sem SQL novo.
+
 ## v148
 - **Campanhas refeitas com os dois argumentos em cada uma: Dora + consultórios novos.** Os 3 modelos de Mensagens (texto, assunto e arte) agora falam da Dora gratuita e dos consultórios novos com mais horários. As 3 artes (`app/static/campanhas/modelo1-3.png`) foram redesenhadas com os dois assuntos.
 - Tela Mensagens mostra a prévia da arte escolhida. A arte (ou a imagem própria anexada) vai **embutida no corpo do e-mail** (Content-ID inline, abaixo da saudação), nunca como anexo.

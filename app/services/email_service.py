@@ -31,11 +31,14 @@ _esc = html.escape
 # em enviar_email, pra valer pra todos os e-mails (inclusive os futuros).
 _MARCA_RODAPE_AUTOMATICO = "email-automatico-lifemax"
 RODAPE_EMAIL_AUTOMATICO = (
-    f'<div data-marca="{_MARCA_RODAPE_AUTOMATICO}" style="font-family: Arial, sans-serif; max-width: 480px; '
+    f'<div data-marca="{_MARCA_RODAPE_AUTOMATICO}" style="font-family: Arial, sans-serif; max-width: 560px; '
     'margin-top: 18px; padding-top: 10px; border-top: 1px solid #e3ebef; color: #777; font-size: 12px; line-height: 1.5;">'
-    '<strong>Este é um e-mail automático.</strong> Por favor, não responda a esta mensagem nem envie '
-    'mensagens para este endereço, pois ele não é monitorado. Para dúvidas ou solicitações, utilize os '
-    'canais de comunicação da Lifemax.'
+    '<strong>Este é um e-mail automático, não responda para este e-mail.</strong> '
+    'Use os canais de contato disponíveis na nossa página '
+    '<a href="https://www.lifemaxconsultorios.com.br" style="color:#0C8B87">www.lifemaxconsultorios.com.br</a> '
+    'ou pelo WhatsApp da Lana, nossa secretária disponível para clientes 24 horas por dia '
+    '(WhatsApp <a href="https://wa.me/5531990043853" style="color:#0C8B87">31-99004-3853</a>). '
+    'Ela está pronta para responder as suas dúvidas.'
     '</div>'
 )
 
@@ -62,7 +65,7 @@ def testar_smtp(destino: str) -> dict:
             etapa = "entrar com usuário e senha"
             server.login(Config.SMTP_USER, Config.SMTP_PASSWORD)
             etapa = "enviar a mensagem"
-            msg = MIMEText("Teste de envio do sistema Lifemax. Se você recebeu esta mensagem, o e-mail está funcionando.", "plain", "utf-8")
+            msg = MIMEText("Teste de envio do sistema Lifemax. Se você recebeu esta mensagem, o e-mail está funcionando.\n\nEste é um e-mail automático, não responda para este e-mail. Use os canais de contato em www.lifemaxconsultorios.com.br ou o WhatsApp da Lana, nossa secretária 24 horas por dia: 31-99004-3853.", "plain", "utf-8")
             msg["Subject"] = "Teste de e-mail — Lifemax"
             msg["From"] = Config.EMAIL_FROM
             msg["To"] = destino
@@ -155,7 +158,8 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
         print("[email] Nenhum destinatário cadastrado — pulando envio.")
         return False
 
-    if rodape_automatico and _MARCA_RODAPE_AUTOMATICO not in corpo_html:
+    # v149: o aviso de e-mail automático vai SEMPRE, em todo e-mail do sistema (o parâmetro rodape_automatico não desliga mais)
+    if _MARCA_RODAPE_AUTOMATICO not in corpo_html:
         corpo_html = corpo_html + RODAPE_EMAIL_AUTOMATICO
 
     msg = MIMEMultipart("mixed")

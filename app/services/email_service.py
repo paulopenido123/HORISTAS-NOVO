@@ -43,6 +43,9 @@ RODAPE_EMAIL_AUTOMATICO = (
 )
 
 
+ULTIMO_ERRO_ENVIO = {'msg': ''}   # v150: último erro do servidor de e-mail (a tela Mensagens mostra, para o admin saber se bateu no limite)
+
+
 def testar_smtp(destino: str) -> dict:
     """v124: teste de envio com diagnóstico passo a passo (conectar, entrar, enviar). Devolve
     {"ok": bool, "etapa": str, "erro": str, "dica": str}. Não grava histórico; só para o admin ver o erro exato na tela."""
@@ -153,6 +156,7 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
             _registrar_envio(destinatarios, assunto, "nao_configurado", "SMTP não configurado no servidor")
         return False
 
+    ULTIMO_ERRO_ENVIO['msg'] = ''
     oculta = [e.strip() for e in (copia_oculta or []) if e and e.strip()]
     if not destinatarios:
         print("[email] Nenhum destinatário cadastrado — pulando envio.")
@@ -213,6 +217,7 @@ def enviar_email(destinatarios: list[str], assunto: str, corpo_html: str,
         return True
     except Exception as e:
         print(f"[email] Erro ao enviar: {type(e).__name__}: {e}", flush=True)
+        ULTIMO_ERRO_ENVIO['msg'] = f"{type(e).__name__}: {e}"[:300]
         _registrar_envio(list(destinatarios) + ([f"(+{len(oculta)} em cópia oculta)"] if oculta else []), assunto, "falhou", f"{type(e).__name__}: {e}")
         return False
 

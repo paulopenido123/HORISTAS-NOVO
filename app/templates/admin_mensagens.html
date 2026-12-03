@@ -140,18 +140,23 @@ $('btn-enviar').addEventListener('click', async () => {
   window.onbeforeunload = () => (window._enviando ? 'O envio ainda está em andamento.' : undefined); window._enviando = true;
   const tot = {env: 0, falhas: [], sem: [], bloq: []};
   const dorme = (ms) => new Promise(r => setTimeout(r, ms));
-  let feitos = 0;
+  let feitos = 0, seguidas = 0, motivo = '', liberado = '';
+  const restantes = [];
   for (const id of ids.slice()) {
     if (window._parar) break;
+    if (motivo) { restantes.push(id); continue; }
     const fd = new FormData(); fd.append('csrf_token', CSRF); fd.append('assunto', assunto); fd.append('mensagem', msg); fd.append('ids', id);
     fd.append('saudacao', $('saudacao').value); fd.append('arte', $('arte').value); fd.append('descadastro', $('descadastro').checked ? '1' : '0');
     if ($('imagem').files[0]) fd.append('imagem', $('imagem').files[0]);
     try {
       const r = await fetch('{{ url_for("admin.mensagens_enviar") }}', {method: 'POST', body: fd, headers: {'X-CSRFToken': CSRF}}); const d = await r.json();
       if (!r.ok) { res.style.color = '#B33'; res.textContent = (d.erro || 'Erro ao enviar.') + ' Enviados até aqui: ' + tot.env + '.'; break; }
+      seguidas = d.falhas.length ? seguidas + 1 : 0;
+      if (seguidas >= 2) { motivo = d.erro_smtp || 'o servidor de e-mail recusou os envios'; liberado = d.liberado_em || ''; }
       tot.env += d.enviados.length; tot.falhas.push(...d.falhas); tot.sem.push(...d.sem_email); tot.bloq.push(...(d.bloqueados || []));
     } catch (e) { res.style.color = '#B33'; res.textContent = 'Erro de conexão. Envios feitos até aqui: ' + tot.env; break; }
     feitos++;
+    if (motivo) continue;
     $('prog').firstElementChild.style.width = Math.round(feitos / total * 100) + '%';
     for (let seg = INTERVALO; seg > 0 && feitos < total && !window._parar; seg--) {
       res.style.color = '#55707C'; res.textContent = 'Enviados: ' + feitos + ' de ' + total + '. Próximo e-mail em ' + seg + ' s…';
@@ -161,6 +166,8 @@ $('btn-enviar').addEventListener('click', async () => {
   window._enviando = false; window.onbeforeunload = null; parar.style.display = 'none'; parar.disabled = false;
   const parou = window._parar && feitos < total;
   res.style.color = tot.falhas.length ? '#B33' : '#0B7B45';
+  const nomesRest = restantes.map(i => { const cb = document.querySelector('.chk-cli[value="' + i + '"]'); return cb ? cb.closest('label').dataset.nome : i; });
+  if (motivo) { res.style.color = '#B33'; res.textContent = 'ENVIO PARADO AUTOMATICAMENTE: o servidor de e-mail recusou 2 envios seguidos (' + motivo + '). Provável limite de envios da HostGator/Titan (por hora e por dia). Enviados com sucesso: ' + tot.env + '. Falharam: ' + tot.falhas.join(', ') + (restantes.length ? '. Nem chegaram a ser tentados (' + restantes.length + '): ' + nomesRest.slice(0, 40).join(', ') : '') + '. ' + (liberado ? 'O servidor libera novos envios em ' + liberado + ' (horário de Brasília).' : 'Aguarde cerca de 1 hora (ou até o dia seguinte, se for o limite diário).') + ' Depois marque só quem falta e envie de novo. Quem já recebeu não receberá duas vezes se você desmarcá-lo.'; btn.disabled = false; return; }
   res.textContent = (parou ? 'Envio interrompido: ' : 'Concluído: ') + tot.env + ' enviado' + (tot.env !== 1 ? 's' : '') + (tot.falhas.length ? '; falharam: ' + tot.falhas.join(', ') : '') + (tot.sem.length ? '; sem e-mail: ' + tot.sem.join(', ') : '') + (tot.bloq.length ? '; não enviado (pediu para não receber marketing): ' + tot.bloq.join(', ') : '') + '. Atualize a página para ver o histórico.';
   btn.disabled = false;
 });

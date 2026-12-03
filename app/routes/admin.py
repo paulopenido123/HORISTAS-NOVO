@@ -903,7 +903,10 @@ def _clientes_para_mensagem(grupo: str, dias: int | None = None, ids: list[str] 
     return lista  # 'todos'
 
 
-INTERVALO_ENVIO_SEG = 15   # v145: um médico por vez, a cada 15 segundos (a tela mantém a fila enquanto estiver aberta)
+# v145: um médico por vez (a tela mantém a fila enquanto estiver aberta). v150: padrão 80 s = 45 e-mails/hora, abaixo do limite de 50/hora
+# do e-mail Titan/HostGator da Lifemax (limite real lido no erro de 03/12/2026: 50 por hora). Dá para mudar no Render com a variável INTERVALO_ENVIO_SEG.
+import os as _os
+INTERVALO_ENVIO_SEG = max(5, int(_os.getenv('INTERVALO_ENVIO_SEG', '80') or 80))
 
 # v145: modelos de campanha (texto + arte em static/campanhas). Cada linha vira um parágrafo; a saudação
 # "Prezado(a) Dr(a). Nome" é colocada pelo sistema.
@@ -985,6 +988,19 @@ def mensagens_previa():
                     'ids': [m['id'] for m in com_email], 'precisa_dias': grupo in ('sem_compra', 'sem_reserva', 'sem_ambos') and not dias})
 
 
+def _liberado_em(msg: str) -> str:
+    """v150: o servidor diz 'will not be allowed to send emails till [time=2026-12-03 13:15:14 UTC]' -> horário de Brasília."""
+    import re
+    from datetime import datetime, timedelta
+    m = re.search(r'till \[time=(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d) UTC\]', msg or '')
+    if not m:
+        return ''
+    try:
+        return (datetime.strptime(m.group(1), '%Y-%m-%d %H:%M:%S') - timedelta(hours=3)).strftime('%d/%m às %H:%M')
+    except Exception:
+        return ''
+
+
 @admin_bp.route('/mensagens/enviar', methods=['POST'])
 @_admin
 def mensagens_enviar():
@@ -1050,7 +1066,9 @@ def mensagens_enviar():
         except Exception:
             ok = False
         (enviados if ok else falhas).append(m['nome'])
-    return jsonify({'enviados': enviados, 'falhas': falhas, 'sem_email': sem_email, 'bloqueados': bloqueados})
+    return jsonify({'enviados': enviados, 'falhas': falhas, 'sem_email': sem_email, 'bloqueados': bloqueados,
+                    'erro_smtp': email_service.ULTIMO_ERRO_ENVIO.get('msg', '') if falhas else '',
+                    'liberado_em': _liberado_em(email_service.ULTIMO_ERRO_ENVIO.get('msg', '')) if falhas else ''})
 
 
 @admin_bp.route('/clientes/<medico_id>/contrato/pdf')

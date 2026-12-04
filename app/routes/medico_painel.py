@@ -243,6 +243,7 @@ def pagina_dados_pessoais():
                             lana_liberada=bool(medico.get("lana_liberada")) and Config.LANA_HABILITADA,
                             dora_liberada=bool(medico.get("dora_liberada")), dora_ativa=bool(medico.get("dora_ativa")),
                             dora=_dora_resumo(medico),
+                            tempo_consulta_sel=__import__("app.services.agenda_horista_service", fromlist=["x"]).tempo_consulta_escolhido(medico),
                             termo_blocos=(None if medico.get("dora_contrato_aceito_em") else __import__("app.services.dora_contrato_service", fromlist=["x"]).blocos(
                                 __import__("app.services.dora_contrato_service", fromlist=["x"]).montar_texto(medico))),
                             dora_campos_vermelhos=[i for x in __import__("app.services.dora_assinatura_service", fromlist=["x"]).pendencias_dora(medico) for i in x["campos"]])
@@ -553,6 +554,13 @@ def salvar_opcao_dora():
 @requer_login_medico
 def salvar_dados_pessoais():
     body = request.get_json(force=True)
+    if isinstance(body, dict) and "tempo_consulta" in body:  # v153: só "", 20, 30 ou 60 minutos
+        _t = str(body.get("tempo_consulta") or "").strip()
+        if _t:
+            from app.services import agenda_horista_service as _agt
+            body["tempo_consulta"] = f"{_agt._snap_duracao(''.join(ch for ch in _t if ch.isdigit()) or 30)} minutos"
+        else:
+            body["tempo_consulta"] = ""
     # v106: não grava enquanto faltar algum campo obrigatório (considera o que já está salvo + o que veio agora).
     atual = db.get_medico_by_id(medico_logado_id()) or {}
     combinado = {**atual, **{k: v for k, v in (body or {}).items() if k in atual or k in dict((c, 1) for _, c in reserva_service._CAMPOS_OBRIGATORIOS_PARA_RESERVAR)}}

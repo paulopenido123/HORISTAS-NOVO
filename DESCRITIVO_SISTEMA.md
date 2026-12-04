@@ -480,6 +480,13 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v153
+- **Tempo de consulta (Meus dados):** o campo livre "Tempo médio de consulta" virou a lista **"Tempo de consulta"**: 20 minutos (até 3 consultas por hora), 30 minutos (2 por hora) ou 60 minutos (1 por hora). Sem escolha, vale o padrão de sempre: 30 em 30 minutos. O servidor só grava "20/30/60 minutos" (valor antigo digitado à mão vira o mais próximo: 45 -> 30).
+- A escolha muda sozinha a divisão das horas na Minha agenda do painel (1, 2 ou 3 campos por hora reservada) e em "Horários com paciente", e o tempo que a Dora usa para marcar (mesma função `duracao_consulta_min`). Só para quem usa a Dora (quem não usa continua com a agenda de antes).
+- Cadastro da Dora: aviso no termo e no cartão da Dora dizendo para preencher o tempo de consulta ou deixar a configuração original (30 em 30 minutos), mostrando o que está valendo. Manual da Dora atualizado.
+- Consultas da Dora já marcadas não mudam quando o tempo é trocado depois; só os horários livres.
+- Sem SQL novo.
+
 ## v152
 - **Meus dados sem documento de identidade:** removidos o quadro e o botão "Enviar documento" e a exigência no servidor (o cliente salva sem anexar nada). Documentos já enviados continuam guardados e visíveis ao administrador em Clientes. A rota `/api/perfil/documento` segue existindo, sem uso na tela. Manual do cliente (página) atualizado; o PDF `Manual_do_Cliente_Lifemax.pdf` ainda cita o documento e precisa ser refeito.
 - **Editar / Salvar:** os campos ficam travados (fundo cinza) até clicar em "Editar"; "Salvar" grava e trava de novo. Os dois botões aparecem no topo e de novo logo abaixo de "Observações gerais". Cliente com campo obrigatório vazio (cadastro novo) abre já em modo de edição. "Voltar"/"Sair" só salvam automaticamente se estiver editando.

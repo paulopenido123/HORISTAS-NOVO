@@ -117,7 +117,7 @@ def _horas_da_reserva(r: dict) -> list[str]:
 
 
 def duracao_consulta_min(m: dict | None) -> int:
-    """v139: tempo da consulta informado em Meus dados ("30 minutos", "45", "1h", "1h30"). Sem informação válida = 30 min."""
+    """v153: lista 20/30/60 min em Meus dados (antes texto livre). v139: tempo da consulta informado em Meus dados ("30 minutos", "45", "1h", "1h30"). Sem informação válida = 30 min."""
     import re
     m = m or {}
     t = str(m.get("tempo_consulta") or "").lower().strip()
@@ -132,7 +132,27 @@ def duracao_consulta_min(m: dict | None) -> int:
             v = int(n.group(0)) if n else None
     if not v:
         v = m.get("horista_duracao_consulta_min") or 30
-    return min(60, max(10, int(v)))
+    return _snap_duracao(v)
+
+
+DURACOES_PERMITIDAS = (20, 30, 60)
+
+
+def _snap_duracao(v) -> int:
+    """v153: o tempo de consulta é sempre 20, 30 ou 60 minutos (valores antigos digitados à mão viram o mais próximo)."""
+    try:
+        v = int(v)
+    except Exception:
+        return 30
+    return 20 if v <= 25 else (30 if v <= 45 else 60)
+
+
+def tempo_consulta_escolhido(m: dict | None) -> str:
+    """Valor para a lista em Meus dados: '' (não informado = padrão 30), '20', '30' ou '60'."""
+    m = m or {}
+    if not str(m.get("tempo_consulta") or "").strip():
+        return ""
+    return str(duracao_consulta_min(m))
 
 
 def janelas_da_hora(hora: str, duracao: int) -> list[str]:

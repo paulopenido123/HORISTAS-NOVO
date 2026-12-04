@@ -287,3 +287,26 @@ def horista_avisos():
 def horista_aviso_feito(consulta_id):
     _ag.aviso_feito(consulta_id)
     return jsonify({"ok": True})
+
+
+@api_dora_bp.route("/horista/lembretes-pendentes", methods=["GET"])
+@_exigir_api_key
+@_ag_view
+def horista_lembretes_pendentes():
+    """v154: consultas (com telefone do paciente) que acontecem daqui a ~24 h e ainda não receberam o lembrete de confirmação."""
+    return jsonify({"lembretes": _ag.lembretes_pendentes(request.args.get("horas_antes"), request.args.get("tolerancia"))})
+
+
+@api_dora_bp.route("/horista/lembrete-enviado", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_lembrete_enviado():
+    return jsonify(_ag.lembrete_enviado(_body().get("consulta_id", "")))
+
+
+@api_dora_bp.route("/horista/confirmar", methods=["POST"])
+@_exigir_api_key
+@_ag_view
+def horista_confirmar():
+    b = _body()
+    return jsonify(_ag.confirmar(b.get("consulta_id", ""), b.get("paciente_telefone", "")))

@@ -480,6 +480,16 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v154
+- **API da Dora — lembrete de confirmação 24 h antes** (mesma chave `X-API-Key` / `HORISTAS_API_KEY`; sem chave = 401; nada do que existia foi alterado):
+  - `GET /api/dora/horista/lembretes-pendentes?horas_antes=24&tolerancia=1`: consultas ativas, COM telefone do paciente, daqui a 23–25 h (Brasília) e ainda sem lembrete. Cada item: `consulta_id, paciente_nome, paciente_telefone (55+DDD+número), medico_nome, especialidade, data, horario, endereco, sala, status` (`agendada` ou `confirmada`).
+  - `POST /api/dora/horista/lembrete-enviado` `{"consulta_id"}`: marca o envio (idempotente; guarda data/hora do primeiro envio em `lembrete_enviado_em`).
+  - `POST /api/dora/horista/confirmar` `{"consulta_id","paciente_telefone"}`: paciente confirma; só vale se o telefone for o da consulta (senão 404 "não encontrada", sem revelar a consulta). Guarda `confirmada_paciente_em`; o status da consulta no banco continua `agendada` (a confirmação é um carimbo à parte).
+  - Se a consulta é remarcada (pelo paciente ou pelo médico), `lembrete_enviado_em` e `confirmada_paciente_em` são zerados.
+  - Só entram consultas que existem em `consultas_horista` (marcadas pela Dora). Paciente anexado pelo médico na agenda não tem consulta nessa tabela e não recebe lembrete.
+- SQL novo: `sql/migration_lembretes_dora.sql` (2 colunas em `consultas_horista`). Sem ele os 3 endpoints novos respondem 503 pedindo o SQL; todo o resto continua normal.
+- Comparação de telefone da consulta passou a ser feita já normalizada.
+
 ## v153
 - **Tempo de consulta (Meus dados):** o campo livre "Tempo médio de consulta" virou a lista **"Tempo de consulta"**: 20 minutos (até 3 consultas por hora), 30 minutos (2 por hora) ou 60 minutos (1 por hora). Sem escolha, vale o padrão de sempre: 30 em 30 minutos. O servidor só grava "20/30/60 minutos" (valor antigo digitado à mão vira o mais próximo: 45 -> 30).
 - A escolha muda sozinha a divisão das horas na Minha agenda do painel (1, 2 ou 3 campos por hora reservada) e em "Horários com paciente", e o tempo que a Dora usa para marcar (mesma função `duracao_consulta_min`). Só para quem usa a Dora (quem não usa continua com a agenda de antes).

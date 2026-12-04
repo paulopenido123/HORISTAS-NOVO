@@ -9,7 +9,7 @@ AGENDA SIMPLES do médico horista (v130, pedido do Paulo em 26/11/2026).
 - Todo agendamento/cancelamento/remarcação gera e-mail ao médico.
 - Se a reserva do consultório é cancelada, as consultas dela são canceladas e ficam "aviso pendente" para a Dora avisar o paciente.
 """
-from datetime import datetime, timedelta, date as _date
+from datetime import datetime, timedelta, timezone, date as _date
 import psycopg2.errors
 from app.services import supabase_client as db
 from app.services import telefone_utils, template_service
@@ -287,7 +287,7 @@ def consultas_do_paciente(telefone: str) -> list[dict]:
 def _consulta_do_paciente(consulta_id: str, telefone: str) -> dict:
     tel = telefone_utils.normalizar_telefone(telefone)
     r = db.get_client().table("consultas_horista").select("*").eq("id", consulta_id).execute().data
-    if not r or not tel or r[0]["paciente_telefone"] != tel or r[0]["status"] != "agendada":
+    if not r or not tel or telefone_utils.normalizar_telefone(r[0]["paciente_telefone"]) != tel or r[0]["status"] != "agendada":
         raise AgendaErro("Consulta não encontrada para este telefone.", 404)
     return r[0]
 
@@ -316,6 +316,7 @@ def remarcar(consulta_id: str, telefone: str, data: str, horario: str) -> dict:
     except psycopg2.errors.UniqueViolation:
         raise AgendaErro("Esse horário acabou de ser ocupado.", 409, {"codigo": "horario_indisponivel"})
     _enviar_email_medico(med, "remarcada", r["paciente_nome"], r["paciente_telefone"], data, horario, livre.get("sala"))
+    _zerar_lembrete(r["id"])
     novo = db.get_client().table("consultas_horista").select("*").eq("id", r["id"]).execute().data[0]
     return {"consulta": {**_fmt(novo, med["nome"], livre.get("sala"), livre.get("andar")), "endereco": livre.get("endereco")}}
 
@@ -399,6 +400,7 @@ def alterar_horario_pelo_medico(consulta_id: str, medico_id: str, data: str, hor
             "atualizado_em": datetime.utcnow().isoformat()}).eq("id", consulta_id).execute()
     except psycopg2.errors.UniqueViolation:
         raise AgendaErro("Esse horário acabou de ser ocupado.", 409)
+    _zerar_lembrete(consulta_id)
     return {"paciente_nome": r[0]["paciente_nome"], "paciente_telefone": r[0]["paciente_telefone"]}
 
 
@@ -646,3 +648,112 @@ def buscar_por_especialidade(especialidade: str) -> list[dict]:
         if len(saida) == 5:
             break
     return saida
+
+
+# ---------- v154: lembrete de confirmação 24 h antes (a Dora manda o WhatsApp) ----------
+
+_MSG_SQL_LEMBRETE = "Falta rodar no Neon o arquivo migration_lembretes_dora.sql (colunas do lembrete)."
+
+
+def _iso_utc(v) -> str:
+    if isinstance(v, str):
+        try:
+            v = datetime.fromisoformat(v.replace("Z", "+00:00"))
+        except ValueError:
+            return v
+    if isinstance(v, datetime):
+        if v.tzinfo is None:
+            v = v.replace(tzinfo=timezone.utc)
+        return v.astimezone(timezone.utc).isoformat()
+    return str(v)
+
+
+def _zerar_lembrete(consulta_id: str) -> None:
+    """Consulta remarcada: o lembrete e a confirmação do horário antigo não valem mais. Sem o SQL novo, não faz nada."""
+    try:
+        db.get_client().table("consultas_horista").update({"lembrete_enviado_em": None, "confirmada_paciente_em": None}).eq("id", consulta_id).execute()
+    except Exception as e:
+        print(f"[agenda_horista] zerar lembrete ignorado (SQL do lembrete não rodado?): {e}", flush=True)
+
+
+def _num(v, padrao, minimo, maximo):
+    try:
+        x = float(v) if v not in (None, "") else padrao
+    except (TypeError, ValueError):
+        raise AgendaErro("Parâmetro numérico inválido.", 400)
+    if not (minimo <= x <= maximo):
+        raise AgendaErro(f"Valor fora do intervalo ({minimo} a {maximo}).", 400)
+    return x
+
+
+def lembretes_pendentes(horas_antes=None, tolerancia=None) -> list[dict]:
+    """Consultas ativas (agendada/confirmada), COM telefone do paciente, que acontecem daqui a `horas_antes` (±`tolerancia`, padrão 24 h ±1 h,
+    horário de Brasília) e ainda sem lembrete enviado. Só traz o necessário para o lembrete."""
+    horas = _num(horas_antes, 24, 1, 168)
+    tol = _num(tolerancia, 1, 0, 12)
+    agora = agora_brt()
+    ini, fim = agora + timedelta(hours=horas - tol), agora + timedelta(hours=horas + tol)
+    c = db.get_client()
+    try:
+        linhas = (c.table("consultas_horista").select("*").eq("status", "agendada").is_("lembrete_enviado_em", "null")
+                  .gte("data", ini.date().isoformat()).lte("data", fim.date().isoformat()).order("data").order("horario").execute().data)
+    except Exception as e:
+        print(f"[agenda_horista] lembretes-pendentes: {e}", flush=True)
+        raise AgendaErro(_MSG_SQL_LEMBRETE, 503, {"codigo": "sql_pendente"})
+    cons, meds, saida = {}, {}, []
+    for r in linhas:
+        quando = datetime.fromisoformat(f"{_s(r['data'], 10)}T{_s(r['horario'], 5)}:00")
+        if not (ini <= quando <= fim):
+            continue
+        tel = telefone_utils.normalizar_telefone(r.get("paciente_telefone"))
+        if not tel or len(tel) < 12:   # sem telefone utilizável: a Dora não consegue falar com o paciente
+            continue
+        mid = r["medico_id"]
+        if mid not in meds:
+            meds[mid] = db.get_medico_by_id(mid) or {}
+        cid = r.get("consultorio_id")
+        if cid and cid not in cons:
+            co = c.table("consultorios").select("nome").eq("id", cid).execute().data
+            cons[cid] = co[0]["nome"] if co else None
+        sala = cons.get(cid) if cid else None
+        saida.append({"consulta_id": r["id"], "paciente_nome": r["paciente_nome"], "paciente_telefone": tel,
+                      "medico_nome": meds[mid].get("nome", ""), "especialidade": meds[mid].get("especialidade"),
+                      "data": _s(r["data"], 10), "horario": _s(r["horario"], 5),
+                      "endereco": r.get("endereco") or endereco_do_consultorio(sala), "sala": sala,
+                      "status": "confirmada" if r.get("confirmada_paciente_em") else "agendada"})
+    return saida
+
+
+def lembrete_enviado(consulta_id: str) -> dict:
+    """Marca o lembrete como enviado (idempotente). Guarda a data/hora do primeiro envio."""
+    c = db.get_client()
+    try:
+        r = c.table("consultas_horista").select("id,lembrete_enviado_em").eq("id", consulta_id).execute().data
+    except psycopg2.errors.InvalidTextRepresentation:
+        r = []
+    except Exception as e:
+        if "lembrete_enviado_em" in str(e):
+            raise AgendaErro(_MSG_SQL_LEMBRETE, 503, {"codigo": "sql_pendente"})
+        r = []
+    if not r:
+        raise AgendaErro("Consulta não encontrada.", 404)
+    em = r[0].get("lembrete_enviado_em")
+    if not em:
+        em = datetime.now(timezone.utc)
+        c.table("consultas_horista").update({"lembrete_enviado_em": em.isoformat()}).eq("id", consulta_id).execute()
+    return {"ok": True, "consulta_id": consulta_id, "lembrete_enviado_em": _iso_utc(em)}
+
+
+def confirmar(consulta_id: str, telefone: str) -> dict:
+    """O paciente confirmou pelo botão do WhatsApp. Só vale se o telefone for o da consulta (senão, a mesma recusa de 'não encontrada')."""
+    r = _consulta_do_paciente(consulta_id, telefone)
+    c = db.get_client()
+    try:
+        em = r.get("confirmada_paciente_em") or datetime.now(timezone.utc)
+        if not r.get("confirmada_paciente_em"):
+            c.table("consultas_horista").update({"confirmada_paciente_em": em.isoformat(), "atualizado_em": datetime.utcnow().isoformat()}).eq("id", r["id"]).execute()
+    except Exception as e:
+        print(f"[agenda_horista] confirmar: {e}", flush=True)
+        raise AgendaErro(_MSG_SQL_LEMBRETE, 503, {"codigo": "sql_pendente"})
+    m = db.get_medico_by_id(r["medico_id"]) or {}
+    return {"ok": True, "consulta": {**_fmt(r, m.get("nome", "")), "status": "confirmada", "confirmada_em": _iso_utc(em)}}

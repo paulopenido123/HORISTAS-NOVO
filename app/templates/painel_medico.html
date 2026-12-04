@@ -199,7 +199,10 @@
   .card-rapido .ico { width: 52px; height: 52px; border-radius: 15px; display: flex; align-items: center; justify-content: center; font-size: 28px; flex-shrink: 0; }
   .card-rapido .tx { flex: 1; min-width: 0; font-weight: 800; font-size: 17px; line-height: 1.2; }
   .card-rapido .tx small { display: block; font-weight: 500; font-size: 13.5px; margin-top: 3px; }
-  .card-rapido .ld-logo { flex: 1; min-width: 0; max-height: 50px; width: auto; object-fit: contain; object-position: left center; }
+  .card-rapido .ld-bloco { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+  .card-rapido .ld-logo { max-height: 32px; max-width: 100%; width: auto; object-fit: contain; object-position: left center; align-self: flex-start; }
+  .card-rapido .ld-frase { font-size: 12.5px; line-height: 1.25; font-weight: 500; color: #4D6A80; }
+  .card-rapido .ld-frase strong { color: #0B2F4A; font-weight: 800; }
   .card-rapido .seta { font-size: 22px; flex-shrink: 0; }
   .card-rapido.navy { background: linear-gradient(135deg, #0B3F5E, #0A3048); color: #fff; box-shadow: 0 6px 16px rgba(10,50,80,.22); }
   .card-rapido.navy .ico { background: rgba(255,255,255,.14); color: #fff; }
@@ -432,7 +435,7 @@ if ("serviceWorker" in navigator) {
   </a>
   {# Pedido do Paulo em 19/10/2026: abre o cadastro gratuito do LifeDoctor em outra aba. #}
   <a class="card-rapido claro" href="https://www.lifedoctor.com.br/primeiro-acesso" target="_blank" rel="noopener">
-    <img class="ld-logo" src="{{ url_for('static', filename='images/lifedoctor-logo.png') }}" alt="LifeDoctor — acessar plataforma"><svg class="ic seta"><use href="#i-chev"/></svg>
+    <div class="ld-bloco"><img class="ld-logo" src="{{ url_for('static', filename='images/lifedoctor-logo.png') }}" alt="LifeDoctor — acessar plataforma"><div class="ld-frase">Seu trabalho merece ser encontrado. <strong>Divulgue seu perfil gratuitamente!</strong></div></div><svg class="ic seta"><use href="#i-chev"/></svg>
   </a>
 </div>
 

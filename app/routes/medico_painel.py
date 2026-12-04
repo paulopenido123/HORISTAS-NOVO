@@ -56,12 +56,6 @@ def painel():
     campos_faltando = []
     if reserva_service.exige_dados_pessoais(medico):  # v116: cliente já liberado não é cobrado por dados
         campos_faltando = reserva_service._campos_pessoais_faltando(medico)
-        try:
-            from app.services import documentos_medico_service as _docs
-            if _docs.documento_pendente(medico["id"]):
-                campos_faltando = list(campos_faltando) + ["documento de identidade"]
-        except Exception as e:
-            print(f"[painel] checagem do documento ignorada: {e}")
     try:
         from app.services import supabase_client as _db
         enderecos_consultorio = _db.mapa_endereco_por_consultorio()
@@ -568,7 +562,7 @@ def salvar_dados_pessoais():
     exige = reserva_service.exige_dados_pessoais(atual)
     if not exige:  # v116: cliente já liberado salva livremente, sem campos nem documento obrigatórios
         faltando = []
-    sem_documento = exige and docs_medico.documento_pendente(medico_logado_id())
+    sem_documento = False  # v152: documento de identidade não é mais exigido (nem enviado) pelo cliente
     if faltando or sem_documento:
         nomes = [r for r, _ in faltando] + (["documento de identidade"] if sem_documento else [])
         return jsonify({"erro": "Para salvar, preencha os campos em vermelho" + (" e anexe o documento de identidade" if sem_documento else "")

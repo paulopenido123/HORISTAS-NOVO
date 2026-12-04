@@ -80,7 +80,7 @@ def primeiro_acesso():
                         else:
                             contrato_txt = ""
                         notif_op.avisar_admins(f"👋 Novo cliente se cadastrou pelo site: {nome} ({email_digitado}). "
-                                               f"Ele ainda precisa completar os dados e enviar o documento em Meus dados, e aguarda a sua liberação em Clientes para reservar. {contrato_txt}".strip())
+                                               f"Ele ainda precisa completar os dados em Meus dados, e aguarda a sua liberação em Clientes para reservar. {contrato_txt}".strip())
                     except Exception as e:
                         print(f"[primeiro_acesso] Aviso aos admins falhou: {e}")
                     if modo.get("modo") == "presencial" and email_digitado:

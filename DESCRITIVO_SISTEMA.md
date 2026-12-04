@@ -480,6 +480,13 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v152
+- **Meus dados sem documento de identidade:** removidos o quadro e o botão "Enviar documento" e a exigência no servidor (o cliente salva sem anexar nada). Documentos já enviados continuam guardados e visíveis ao administrador em Clientes. A rota `/api/perfil/documento` segue existindo, sem uso na tela. Manual do cliente (página) atualizado; o PDF `Manual_do_Cliente_Lifemax.pdf` ainda cita o documento e precisa ser refeito.
+- **Editar / Salvar:** os campos ficam travados (fundo cinza) até clicar em "Editar"; "Salvar" grava e trava de novo. Os dois botões aparecem no topo e de novo logo abaixo de "Observações gerais". Cliente com campo obrigatório vazio (cadastro novo) abre já em modo de edição. "Voltar"/"Sair" só salvam automaticamente se estiver editando.
+- **Dora:** título "Assistentes de WhatsApp 24H"; no lugar do "Grátis", o selo vermelho "R$ 199" riscado + "/mês" (`static/images/preco-199.png`, a imagem enviada pelo Paulo), com "sem mensalidade" embaixo.
+- **Painel do médico:** logo da Lifedoctor menor (32 px) e, abaixo dele, "Seu trabalho merece ser encontrado. Divulgue seu perfil gratuitamente!", sem mudar a altura do cartão.
+- Sem SQL novo.
+
 ## v151
 - **SEO (domínio horistas.lifemaxconsultorios.com.br):** `<meta name="robots" content="noindex, nofollow">` no `<head>` do login, do primeiro acesso e de todas as páginas de administração (`admin_*.html`, 25 arquivos); `<link rel="canonical" href="https://lifemaxconsultorios.com.br/horistas/">` na página inicial pública. Não existe robots.txt, e nada é bloqueado por ele (as páginas precisam ser rastreáveis para o Google ler o noindex).
 - Sem SQL novo.

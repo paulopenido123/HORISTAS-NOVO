@@ -54,7 +54,7 @@ def listar_bloqueios() -> list[dict]:
 # Regra fixa -- pedido do Paulo em 15/09/2026 (sábado e domingo, a partir
 # de 12h) e AJUSTADA em 24/09/2026 (item 1): domingo passou a ficar
 # bloqueado o DIA INTEIRO (manhã também, não só tarde/noite) -- sábado
-# continua igual, só tarde/noite. Ficam SEMPRE bloqueados para reserva,
+# ficou só com a manhã (e desde 04/12/2026 também a tarde: só a noite fica bloqueada). Ficam SEMPRE bloqueados para reserva,
 # em TODOS os consultórios, sem precisar de nenhuma configuração manual
 # na Semana Padrão. Isso entra automaticamente em qualquer lugar que já
 # use listar_bloqueios(): a Grade de Turnos do médico, a Agenda Horistas
@@ -67,7 +67,9 @@ def listar_bloqueios() -> list[dict]:
 _DIA_DOMINGO = 0
 _DIA_SABADO = 6
 _HORARIOS_BLOQUEADOS_DOMINGO = HORARIOS_DO_DIA  # dia inteiro
-_HORARIOS_BLOQUEADOS_SABADO = HORARIOS_POR_PERIODO["tarde"] + HORARIOS_POR_PERIODO["noite"]
+# 04/12/2026 (pedido do Paulo): o SÁBADO ganhou o turno da TARDE (13h às 17h, os mesmos 4 horários 13:00/14:00/15:00/16:00 da
+# tarde de segunda a sexta). Sábado fica aberto de manhã e à tarde; só a NOITE continua bloqueada.
+_HORARIOS_BLOQUEADOS_SABADO = HORARIOS_POR_PERIODO["noite"]
 
 
 _CACHE_CONSULTORIO_IDS: dict = {"ids": None, "expira_em": 0.0}

@@ -205,7 +205,7 @@ confirmação ao médico (com saldo), alerta de saldo baixo. Falha de e-mail **n
   saldo sobe, rearma o alerta de saldo baixo). Nunca alterar saldo direto.
 
 ### 6.4 Bloqueios fixos (código, não banco)
-`template_service._bloqueios_fixos_fim_de_semana`: **domingo inteiro bloqueado**; **sábado só manhã** (tarde e noite bloqueadas) — aplicado a
+`template_service._bloqueios_fixos_fim_de_semana`: **domingo inteiro bloqueado**; **sábado manhã e tarde (13h–17h) abertos, só a noite bloqueada** (desde 04/12/2026; antes só a manhã) — aplicado a
 todos os consultórios (cache de 60s da lista de consultórios). Somam-se às linhas de `template_semanal_bloqueios`.
 
 ### 6.5 Cadastro mínimo para reservar (fonte única: `_CAMPOS_OBRIGATORIOS_PARA_RESERVAR`)
@@ -479,6 +479,13 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Visualizar agenda: setas fixas nas laterais movem TODAS as salas juntas, 3 dias por clique (salas desenhadas depois entram na mesma posição).
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
+
+## v155
+- **Sábado à tarde aberto (13h às 17h).** A regra fixa de bloqueio de fim de semana (`template_service._HORARIOS_BLOQUEADOS_SABADO`) passou a bloquear só a **noite** de sábado; domingo continua inteiro bloqueado. A tarde de sábado usa os mesmos 4 horários da tarde de segunda a sexta (13:00, 14:00, 15:00, 16:00), então reserva por hora, turno da tarde, preço (4 horas), reembolso, relatórios e cancelamento funcionam sem outra mudança.
+- Como Matriz, Visualizar agenda, Grade de turnos do médico e verificação de disponibilidade leem a mesma lista de bloqueios, as células de sábado à tarde passaram a aparecer livres e marcáveis na Matriz (padrão semanal) e reserváveis pelo médico.
+- Períodos que já tinham a matriz replicada: o sábado à tarde fica reservável por médicos de imediato nesses períodos (a matriz só bloqueia o que foi marcado). Para fechar algum sábado, marque a tarde na Matriz e replique.
+- Contrato e termo (`contrato_service`): "sábados (08h às 12h)" passou a "sábados (08h às 12h e 13h às 17h)" (vale para contratos novos; os já assinados não mudam). Textos de ajuda das telas da Matriz atualizados.
+- Sem SQL novo.
 
 ## v154
 - **API da Dora — lembrete de confirmação 24 h antes** (mesma chave `X-API-Key` / `HORISTAS_API_KEY`; sem chave = 401; nada do que existia foi alterado):

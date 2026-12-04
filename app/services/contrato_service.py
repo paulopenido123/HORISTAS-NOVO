@@ -87,7 +87,7 @@ CONTRATO_SECOES = [
         "cada reserva, o tempo correspondente será deduzido do saldo. Novas reservas ficam "
         "condicionadas à aquisição de novos créditos.",
         "3.3. Horários: O uso está restrito ao período de 2ª a 6ª feira (08h às 20h30) e sábados "
-        "(08h às 12h), mediante disponibilidade.",
+        "(08h às 12h e 13h às 17h), mediante disponibilidade.",
         "3.4. Tolerância: Frações de hora superiores a 15 (quinze) minutos serão computadas como "
         "01 (uma) hora integral de crédito.",
         "3.5. Validade: Créditos não utilizados em até 24 meses perderão a validade, sem direito "
@@ -154,7 +154,7 @@ CONTRATO_DECLARACOES = [
     "Estou ciente de que as horas adquiridas são geridas em sistema de conta corrente, deduzidas "
     "a cada reserva, e que novas reservas dependem da aquisição de novos créditos.",
     "Estou ciente de que a utilização dos consultórios está restrita a 2ª a 6ª feira (08h às "
-    "20h30) e sábados (08h às 12h), mediante disponibilidade.",
+    "20h30) e sábados (08h às 12h e 13h às 17h), mediante disponibilidade.",
     "Estou ciente de que frações de hora superiores a 15 minutos são computadas como 1 (uma) "
     "hora integral de crédito.",
     "Estou ciente de que créditos não utilizados em até 24 (vinte e quatro) meses perdem a "

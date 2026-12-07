@@ -295,8 +295,14 @@ function avisar(texto, erro) {
 // Mesma lógica de faixasBegeDoDia usada em turnos.html: junta os
 // intervalos bloqueados consecutivos numa faixa cinza só, em vez de
 // caixinha por horário.
+function diaChave(dataIso) {
+  // Sábados antes da liberação da tarde viram o dia 7 (tarde + noite bloqueadas) -- ver template_service.dia_chave.
+  const d = new Date(dataIso + 'T00:00:00').getDay();
+  return (d === 6 && dataIso < ((typeof gradeAtual !== 'undefined' && gradeAtual.sabado_tarde_liberado_em) || '2027-01-08')) ? 7 : d;
+}
+
 function faixasBegeDoDia(consultorioId, dataIso) {
-  const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+  const diaSemana = diaChave(dataIso);
   const intervalosReservaveis = HORARIOS
     .filter(hora => !bloqSet.has(`${consultorioId}|${diaSemana}|${hora}`))
     .map(hora => { const inicio = _minutosDeHora(hora); return [inicio, inicio + 60]; })
@@ -346,7 +352,7 @@ function htmlCelula(consultorioId, dataIso, hora) {
   const minutos = _minutosDeHora(hora);
   const top = (minutos - GRID_INICIO_MIN) * PX_POR_MIN;
   const altura = 60 * PX_POR_MIN;
-  const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+  const diaSemana = diaChave(dataIso);
   const ocupado = ocupacao[`${consultorioId}|${dataIso}|${hora}`];
   const attrs = `data-c="${consultorioId}" data-dt="${dataIso}" data-h="${hora}"`;
   if (ocupado) {

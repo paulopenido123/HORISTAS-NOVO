@@ -94,6 +94,7 @@ def api_grade():
     grade["data_fim"] = data_fim.isoformat()
     grade["dias"] = dias
     grade["bloqueios_template"] = template_service.listar_bloqueios()
+    grade["sabado_tarde_liberado_em"] = template_service.sabado_tarde_liberado_em()
     # Reservas manuais feitas pelo administrador na Matriz: esses horários
     # aparecem em rosa e não podem ser escolhidos pelo médico.
     inicio = data_inicio.isoformat(); fim = data_fim.isoformat()

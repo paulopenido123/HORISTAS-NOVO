@@ -18,6 +18,7 @@ admin desmarcou).
 Convenção de dia_semana: 0=domingo, 1=segunda, ..., 6=sábado (mesma
 convenção do JavaScript Date.getDay()).
 """
+import os
 import time
 from datetime import date
 from app.services.supabase_client import get_client
@@ -71,6 +72,32 @@ _HORARIOS_BLOQUEADOS_DOMINGO = HORARIOS_DO_DIA  # dia inteiro
 # tarde de segunda a sexta). Sábado fica aberto de manhã e à tarde; só a NOITE continua bloqueada.
 _HORARIOS_BLOQUEADOS_SABADO = HORARIOS_POR_PERIODO["noite"]
 
+# 07/12/2026 (pedido do Paulo): o turno de SÁBADO À TARDE (13h às 17h) fica BLOQUEADO em todos os consultórios
+# até 07/01/2027 e só é liberado a partir de 08/01/2027. Regra por DATA (não por dia da semana): sábados
+# anteriores à data de liberação usam o "dia especial" 7 (= sábado ainda sem tarde: tarde + noite bloqueadas);
+# a partir da data, valem as regras normais do sábado (dia 6: só a noite bloqueada). Pode ser mudada sem alterar
+# o código pela variável de ambiente SABADO_TARDE_LIBERADO_A_PARTIR_DE (AAAA-MM-DD) no Render.
+_DIA_SABADO_SEM_TARDE = 7
+_HORARIOS_BLOQUEADOS_SABADO_SEM_TARDE = HORARIOS_POR_PERIODO["tarde"] + HORARIOS_POR_PERIODO["noite"]
+
+
+def sabado_tarde_liberado_em() -> str:
+    valor = (os.getenv("SABADO_TARDE_LIBERADO_A_PARTIR_DE") or "2027-01-08").strip()
+    try:
+        date.fromisoformat(valor)
+        return valor
+    except ValueError:
+        return "2027-01-08"
+
+
+def dia_chave(data_iso: str) -> int:
+    """Dia da semana usado nas regras de bloqueio: igual a dia_semana_de, exceto sábados anteriores à
+    liberação da tarde, que viram o dia 7 (sábado sem o turno da tarde)."""
+    dia = dia_semana_de(data_iso)
+    if dia == _DIA_SABADO and str(data_iso)[:10] < sabado_tarde_liberado_em():
+        return _DIA_SABADO_SEM_TARDE
+    return dia
+
 
 _CACHE_CONSULTORIO_IDS: dict = {"ids": None, "expira_em": 0.0}
 _CACHE_TTL_SEGUNDOS = 60  # consultórios praticamente nunca mudam -- pedido do
@@ -91,7 +118,8 @@ def _bloqueios_fixos_fim_de_semana() -> list[dict]:
     return [
         {"consultorio_id": cid, "dia_semana": dia, "hora_inicio": hora}
         for cid in consultorio_ids
-        for dia, horarios in ((_DIA_DOMINGO, _HORARIOS_BLOQUEADOS_DOMINGO), (_DIA_SABADO, _HORARIOS_BLOQUEADOS_SABADO))
+        for dia, horarios in ((_DIA_DOMINGO, _HORARIOS_BLOQUEADOS_DOMINGO), (_DIA_SABADO, _HORARIOS_BLOQUEADOS_SABADO),
+                              (_DIA_SABADO_SEM_TARDE, _HORARIOS_BLOQUEADOS_SABADO_SEM_TARDE))
         for hora in horarios
     ]
 
@@ -105,7 +133,7 @@ def esta_bloqueado(bloqueios: list[dict], consultorio_id: str, dia_semana: int, 
 
 def verificar_disponibilidade(consultorio_id: str, data_iso: str, horarios: list[str]) -> bool:
     """True se TODOS os horários da lista estiverem liberados na semana padrão."""
-    dia = dia_semana_de(data_iso)
+    dia = dia_chave(data_iso)
     bloqueios = listar_bloqueios()
     return all(not esta_bloqueado(bloqueios, consultorio_id, dia, h) for h in horarios)
 

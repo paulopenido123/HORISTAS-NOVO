@@ -1754,6 +1754,7 @@ def api_matriz_grade():
     for c in grade.get('consultorios', []):
         c.pop('fotos', None)
     grade['bloqueios_template'] = template_service.listar_bloqueios()
+    grade['sabado_tarde_liberado_em'] = template_service.sabado_tarde_liberado_em()
     inicio = data_inicio.isoformat(); fim = data_fim.isoformat()
     client = db.get_client()
     grade['reservas_admin'] = (client.table('matriz_reservas_admin')
@@ -2246,7 +2247,7 @@ def _reserva_de_medico_na_celula(client, consultorio_id, data_iso, horario):
 
 def _celula_indisponivel_semana_padrao(consultorio_id, data_iso, horario):
     return template_service.esta_bloqueado(
-        template_service.listar_bloqueios(), consultorio_id, template_service.dia_semana_de(data_iso), horario)
+        template_service.listar_bloqueios(), consultorio_id, template_service.dia_chave(data_iso), horario)
 
 
 @admin_bp.route('/api/matriz/medicos', methods=['GET'])

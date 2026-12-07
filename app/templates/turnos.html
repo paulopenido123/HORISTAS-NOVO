@@ -598,8 +598,14 @@ function conjuntoBloqueios() {
   return _bloqSetCache.set;
 }
 
+function diaChave(dataIso) {
+  // Sábados antes da liberação da tarde viram o dia 7 (tarde + noite bloqueadas) -- ver template_service.dia_chave.
+  const d = new Date(dataIso + 'T00:00:00').getDay();
+  return (d === 6 && dataIso < ((typeof gradeAtual !== 'undefined' && gradeAtual.sabado_tarde_liberado_em) || '2027-01-08')) ? 7 : d;
+}
+
 function faixasBegeDoDia(consultorioId, dataIso) {
-  const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+  const diaSemana = diaChave(dataIso);
   const bloqSet = conjuntoBloqueios();
   const bloqueadoNoHorario = (hora) => bloqSet.has(`${consultorioId}|${diaSemana}|${hora}`);
 
@@ -697,7 +703,7 @@ function renderizarGrade() {
         const altura = 60 * PX_POR_MIN;
         const chave = `${consultorio.id}|${dataIso}|${hora}`;
         const ocupado = ocupacao[chave];
-        const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+        const diaSemana = diaChave(dataIso);
         const indisponivel = conjuntoBloqueios().has(`${consultorio.id}|${diaSemana}|${hora}`);
 
         if (ocupado) {

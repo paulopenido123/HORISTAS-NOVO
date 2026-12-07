@@ -524,8 +524,14 @@ function _minutosDeHora(hora) {
 // Reescrita em 21/09/2026 (pedido do Paulo: pausa para limpeza das 17h
 // às 17h30) pra trabalhar por MINUTO em vez de assumir que todo horário
 // reservável começa em hora cheia -- ver mesma função em turnos.html.
+function diaChave(dataIso) {
+  // Sábados antes da liberação da tarde viram o dia 7 (tarde + noite bloqueadas) -- ver template_service.dia_chave.
+  const d = new Date(dataIso + 'T00:00:00').getDay();
+  return (d === 6 && dataIso < ((typeof gradeAtual !== 'undefined' && gradeAtual.sabado_tarde_liberado_em) || '2027-01-08')) ? 7 : d;
+}
+
 function faixasBegeDoDia(consultorioId, dataIso) {
-  const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+  const diaSemana = diaChave(dataIso);
   const bloqueiosTemplate = gradeAtual.bloqueios_template || [];
   const bloqueadoNoHorario = (hora) => bloqueiosTemplate.some(b =>
     b.consultorio_id === consultorioId && b.dia_semana === diaSemana && b.hora_inicio === hora
@@ -614,7 +620,7 @@ function renderizarGrade() {
         const altura = 60 * PX_POR_MIN;
         const chave = `${consultorio.id}|${dataIso}|${hora}`;
         const ocupado = ocupacao[chave];
-        const diaSemana = new Date(dataIso + 'T00:00:00').getDay();
+        const diaSemana = diaChave(dataIso);
         const indisponivel = (gradeAtual.bloqueios_template || []).some(b =>
           b.consultorio_id === consultorio.id && b.dia_semana === diaSemana && b.hora_inicio === hora
         );

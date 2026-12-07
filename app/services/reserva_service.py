@@ -789,7 +789,7 @@ def horarios_livres(consultorio_id: str, data_str: str) -> list[str]:
     client = db.get_client()
     if template_service.dia_esta_oculto(data_str):
         return []
-    dia_semana = template_service.dia_semana_de(data_str)
+    dia_semana = template_service.dia_chave(data_str)
     bloqueios = template_service.listar_bloqueios()
     reservas = (client.table("reservas").select("hora_inicio,quantidade_horas,periodo,tipo_reserva")
                 .eq("consultorio_id", consultorio_id).eq("data", data_str).neq("status", "cancelada").execute().data)

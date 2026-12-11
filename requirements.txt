@@ -37,3 +37,4 @@ reportlab>=4.0  # usado por app/services/pdf_service.py (botão "Baixar contrato
 # found" (foi o que aconteceu numa instalação real em 10/09/2026). Deixando
 # sem travar, o pip sempre pega a versão mais nova disponível, que já vem
 # pré-compilada pro Python da pessoa.
+openpyxl==3.1.5  # usado pela exportação de clientes em Excel (Admin > Clientes, v157)

@@ -360,8 +360,12 @@ def _exportar_clientes_xlsx(lista, pacotes_horas):
     """v157: planilha Excel da lista de Clientes (respeita busca e filtros da tela) com o saldo de horas de cada um.
     Saldo em horas = o mesmo cálculo de Admin > Horas > "Horas na praça" (saldo em R$ / preço da hora avulsa, sem teto)."""
     import io
-    from openpyxl import Workbook
-    from openpyxl.styles import Font, PatternFill, Alignment
+    try:
+        from openpyxl import Workbook
+        from openpyxl.styles import Font, PatternFill, Alignment
+    except ImportError:
+        flash('A exportação para Excel ainda está sendo instalada no servidor. Tente de novo em alguns minutos.', 'erro')
+        return redirect(url_for('admin.clientes'))
     preco = creditos_db.preco_hora_avulsa(pacotes_horas)
 
     def _txt(v):

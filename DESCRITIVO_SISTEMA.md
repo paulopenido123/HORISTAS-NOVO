@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v157
+- **Exportar Excel em Admin > Clientes** (botão "⬇ Exportar Excel"): baixa a lista que está na tela (respeita busca e filtros) com nome, e-mail, telefone, especialidade, saldo em R$, saldo em horas (inteiras, igual ao relatório "Horas na praça", e exato), acesso, ativo, Dora, última compra/reserva, cadastro e linha de TOTAL. Rota: `/admin/clientes?...&exportar=1` (`_exportar_clientes_xlsx`). Sem SQL.
+
 ## v156
 - Sábado à tarde (13h–17h) **bloqueado até 07/01/2027 e liberado a partir de 08/01/2027** (pedido do Paulo, 07/12/2026), em todos os consultórios. Regra por DATA em `template_service` (`dia_chave`, `sabado_tarde_liberado_em`): sábados anteriores à data de liberação usam o "dia 7" (tarde + noite bloqueadas); a partir da data valem as regras normais do sábado (só noite bloqueada). Data ajustável no Render pela variável `SABADO_TARDE_LIBERADO_A_PARTIR_DE` (AAAA-MM-DD). Vale para reserva do médico, Dora/Lana (`horarios_livres`), Matriz ao replicar e as 3 grades (Agenda Horistas, Visualizar agenda, Grade de turnos). Sem SQL.
 

@@ -339,6 +339,8 @@ def clientes():
     filtros_ativos = {'filtro': filtro, 'sem_compra': sem_compra, 'sem_reserva': sem_reserva, 'saldo': saldo, 'novos': novos, 'dora': dora, 'marketing': mkt}
     from urllib.parse import urlencode
     volta = urlencode({k: v for k, v in {**filtros_ativos, 'busca': busca}.items() if v})
+    if (request.args.get('exportar') or '') == '1':
+        return _exportar_clientes_xlsx(lista, pacotes_horas)
     from app.services import documentos_medico_service as docs_medico
     from app.services import autentique_service
     from app.config import Config
@@ -352,6 +354,64 @@ def clientes():
                            filtro=filtro, f=filtros_ativos, volta=volta,
                            docs=docs_medico.info_de_todos(),
                            autentique_teste=autentique_service.configurado() and Config.AUTENTIQUE_SANDBOX)
+
+
+def _exportar_clientes_xlsx(lista, pacotes_horas):
+    """v157: planilha Excel da lista de Clientes (respeita busca e filtros da tela) com o saldo de horas de cada um.
+    Saldo em horas = o mesmo cálculo de Admin > Horas > "Horas na praça" (saldo em R$ / preço da hora avulsa, sem teto)."""
+    import io
+    from openpyxl import Workbook
+    from openpyxl.styles import Font, PatternFill, Alignment
+    preco = creditos_db.preco_hora_avulsa(pacotes_horas)
+
+    def _txt(v):
+        v = '' if v is None else str(v)
+        return "'" + v if v[:1] in ('=', '+', '-', '@') else v   # evita fórmula vinda de texto digitado
+
+    def _data(v):
+        d = _como_data(v) if v else None
+        return d.strftime('%d/%m/%Y') if d else ''
+
+    wb = Workbook()
+    ws = wb.active
+    ws.title = 'Clientes'
+    cab = ['Nome', 'E-mail', 'Telefone', 'Especialidade', 'Saldo (R$)', 'Saldo em horas (inteiras)', 'Saldo em horas (exato)',
+           'Acesso', 'Ativo', 'Dora', 'Última compra', 'Última reserva', 'Cadastro em']
+    ws.append(cab)
+    for c in ws[1]:
+        c.font = Font(bold=True, color='FFFFFF')
+        c.fill = PatternFill('solid', fgColor='0EA5A0')
+        c.alignment = Alignment(horizontal='center', vertical='center', wrap_text=True)
+    total_reais = 0.0
+    total_horas = 0
+    for m in sorted(lista, key=lambda x: (x.get('nome') or '').lower()):
+        reais = float(m.get('saldo_creditos') or 0)
+        horas_int = int(reais // preco) if preco > 0 else 0
+        horas_exatas = round(reais / preco, 2) if preco > 0 else 0
+        total_reais += reais
+        total_horas += horas_int
+        ws.append([_txt(m.get('nome')), _txt(m.get('email')), _txt(m.get('telefone')), _txt(m.get('especialidade')),
+                   reais, horas_int, horas_exatas,
+                   'Liberado' if m.get('autorizado') else 'Aguardando liberação',
+                   'Sim' if m.get('ativo') else 'Não',
+                   'ON' if m.get('dora_liberada') else 'OFF',
+                   _data(m.get('ultima_compra')), _data(m.get('ultima_reserva')), _data(m.get('criado_em'))])
+    n = ws.max_row
+    ws.append(['TOTAL (%d clientes)' % (n - 1), '', '', '', round(total_reais, 2), total_horas, round(total_reais / preco, 2) if preco > 0 else 0])
+    for c in ws[ws.max_row]:
+        c.font = Font(bold=True)
+    for linha in ws.iter_rows(min_row=2, min_col=5, max_col=5):
+        for c in linha:
+            c.number_format = 'R$ #,##0.00'
+    for letra, largura in zip('ABCDEFGHIJKLM', (34, 32, 18, 24, 14, 16, 16, 20, 8, 8, 14, 14, 14)):
+        ws.column_dimensions[letra].width = largura
+    ws.freeze_panes = 'A2'
+    ws.auto_filter.ref = f"A1:M{n}"
+    buf = io.BytesIO()
+    wb.save(buf)
+    nome = 'clientes_saldo_horas_%s.xlsx' % (datetime.utcnow() - timedelta(hours=3)).strftime('%Y-%m-%d')
+    return Response(buf.getvalue(), mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+                    headers={'Content-Disposition': f'attachment; filename={nome}'})
 
 
 @admin_bp.route('/dora-diagnostico')

@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v158
+- **Olho para ver a senha** nas telas do administrador: entrada do admin, criar senha (dois campos) e código master de usuários. Clicar no olho mostra/esconde o que foi digitado. Só visual; sem SQL.
+
 ## v157
 - **Exportar Excel em Admin > Clientes** (botão "⬇ Exportar Excel"): baixa a lista que está na tela (respeita busca e filtros) com nome, e-mail, telefone, especialidade, saldo em R$, saldo em horas (inteiras, igual ao relatório "Horas na praça", e exato), acesso, ativo, Dora, última compra/reserva, cadastro e linha de TOTAL. Rota: `/admin/clientes?...&exportar=1` (`_exportar_clientes_xlsx`). Sem SQL. (v157b: `openpyxl==3.1.5` incluído no requirements.txt — faltava e a tela dava erro 500.)
 

@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v159
+- Página principal: removidos os dois botões pequenos ("Primeiro acesso" e "Conhecer consultórios") acima de "Entrar", por repetirem os 4 botões grandes (Entrar, Primeiro acesso, Acesso administrativo, Consultórios). Só visual; sem SQL.
+
 ## v158
 - **Olho para ver a senha** nas telas do administrador: entrada do admin, criar senha (dois campos) e código master de usuários. Clicar no olho mostra/esconde o que foi digitado. Só visual; sem SQL.
 

@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v160
+- Painel do médico: cartão de divulgação da Dora refeito conforme o modelo do Paulo (foto com selo do WhatsApp, etiquetas NOVIDADE e 100% GRÁTIS, título "Conheça a Dora, sua secretária virtual no WhatsApp", 3 vantagens, botão "Quero conhecer a Dora" e link "Ver como funciona" → manual da Dora). **O cartão some para quem já habilitou a Dora** (contrato aceito); o Quadro de avisos com as consultas da Dora continua. Só visual; sem SQL.
+
 ## v159
 - Página principal: removidos os dois botões grandes da direita ("Primeiro acesso" e "Consultórios"), que repetiam os dois botões pequenos acima de "Entrar" ("Primeiro acesso" e "Conhecer consultórios"). Ficam: os dois pequenos + "Entrar" e "Acesso administrativo". Só visual; sem SQL.
 

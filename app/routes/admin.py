@@ -32,6 +32,10 @@ def _nome_usuario_admin_logado() -> str:
     return 'Administrador'
 
 
+def _admin_perfil_total() -> bool:
+    return auth_service.admin_perfil() == 'admin'
+
+
 def _admin_total(view):
     """Só perfil Administrador (a secretária não acessa Horas, Relatórios, Usuários nem altera saldo)."""
     return auth_service.requer_admin_total(view)
@@ -2342,21 +2346,93 @@ def api_matriz_reservar():
     medico_id, consultorio_id = body.get('medico_id'), body.get('consultorio_id')
     data_reserva, horario = body.get('data'), body.get('horario')
     debitar = body.get('debitar', True) is not False
+    # v161: agendar num horário que a Matriz deixou bloqueado/marcado: o bloqueio sai e a reserva real entra no lugar
+    liberar_bloqueio = body.get('liberar_bloqueio') is True
     if not all([medico_id, consultorio_id, data_reserva, horario]):
         return {'erro': 'Escolha o médico, o consultório, o dia e o horário.'}, 400
+    client = db.get_client()
+    bloqueio_removido = []
+    if liberar_bloqueio and _admin_perfil_total():
+        bloqueio_removido = (client.table('matriz_reservas_admin').delete()
+                             .eq('consultorio_id', consultorio_id).eq('data', data_reserva)
+                             .eq('horario', str(horario)[:5]).execute().data) or []
+
+    def _devolver_bloqueio():
+        for b in bloqueio_removido:
+            client.table('matriz_reservas_admin').insert({
+                'consultorio_id': b['consultorio_id'], 'data': str(b['data'])[:10], 'horario': str(b['horario'])[:5],
+                'descricao': b.get('descricao') or '', 'criado_por': b.get('criado_por') or 'admin-manual'}).execute()
+
     try:
         r = reserva_service.reservar_por_hora(medico_id, consultorio_id, data_reserva, str(horario)[:5], 1,
                                               criado_por_admin=True, debitar=debitar)
     except reserva_service.SaldoInsuficienteError as e:
+        _devolver_bloqueio()
         return {'erro': f'Saldo insuficiente: o médico tem {e.horas_disponiveis}h e esta reserva precisa de '
                         f'{e.horas_necessarias}h. Desmarque "Debitar no saldo de horas do cliente" para reservar sem debitar.'}, 402
     except reserva_service.ConflitoDeReservaError as e:
+        _devolver_bloqueio()
         return {'erro': str(e)}, 409
     except ValueError as e:
+        _devolver_bloqueio()
         return {'erro': str(e)}, 400
+    except Exception:
+        _devolver_bloqueio()
+        raise
     reserva = r['reserva']
     return {'status': 'reservado', 'reserva_id': reserva['id'], 'debitado': debitar,
-            'saldo_horas': r['saldo_horas']}, 201
+            'saldo_horas': r['saldo_horas'], 'bloqueio_liberado': bool(bloqueio_removido)}, 201
+
+
+@admin_bp.route('/api/matriz/remarcar', methods=['POST'])
+@_admin_total
+def api_matriz_remarcar():
+    """v161 (17/12/2026) -- só perfil Administrador. Remarca UMA coisa da Visualizar agenda, de um jeito pontual (sem gerar
+    matriz nova): (a) uma reserva de médico por hora -> vai para outra sala/dia/horário, mantendo horas e saldo
+    (`reserva_id` + `destino`); ou (b) um horário que a Matriz deixou marcado/bloqueado (com ou sem nome) -> o bloqueio e o
+    nome passam para a célula de destino (`origem` + `destino`)."""
+    body = request.get_json(force=True) or {}
+    destino, erro = _validar_celula(body.get('destino') or {})
+    if erro:
+        return erro
+    cons_d, data_d, hora_d = destino
+    reserva_id = body.get('reserva_id')
+    if reserva_id:
+        try:
+            r = reserva_service.remarcar_reserva_admin(reserva_id, cons_d, data_d, hora_d,
+                                                       avisar_medico=body.get('avisar_medico', True) is not False)
+        except reserva_service.ConflitoDeReservaError as e:
+            return {'erro': str(e)}, 409
+        except ValueError as e:
+            return {'erro': str(e)}, 400
+        return {'status': 'remarcada', **r}
+    origem, erro = _validar_celula(body.get('origem') or {})
+    if erro:
+        return erro
+    cons_o, data_o, hora_o = origem
+    if (cons_o, data_o, hora_o) == (cons_d, data_d, hora_d):
+        return {'erro': 'O destino é o mesmo horário de origem.'}, 400
+    client = db.get_client()
+    bloqueio = (client.table('matriz_reservas_admin').select('id,descricao')
+                .eq('consultorio_id', cons_o).eq('data', data_o).eq('horario', hora_o).execute().data)
+    if not bloqueio:
+        return {'erro': 'O horário de origem não está bloqueado nem marcado pela Matriz.'}, 404
+    try:
+        reserva_service._checar_data_nao_passada(data_d, hora_d)
+    except ValueError as e:
+        return {'erro': str(e)}, 400
+    if _celula_indisponivel_semana_padrao(cons_d, data_d, hora_d):
+        return {'erro': 'O destino é indisponível pela regra fixa (fim de semana/semana padrão).'}, 400
+    if client.table('matriz_reservas_admin').select('id').eq('consultorio_id', cons_d).eq('data', data_d).eq('horario', hora_d).execute().data:
+        return {'erro': 'O destino já está bloqueado pelo administrador.'}, 409
+    medico = _reserva_de_medico_na_celula(client, cons_d, data_d, hora_d)
+    if medico:
+        return {'erro': f'O destino já tem reserva de {medico}.'}, 409
+    nome = bloqueio[0].get('descricao') or ''
+    client.table('matriz_reservas_admin').insert({'consultorio_id': cons_d, 'data': data_d, 'horario': hora_d,
+                                                  'descricao': nome, 'criado_por': 'admin-manual'}).execute()
+    client.table('matriz_reservas_admin').delete().eq('id', bloqueio[0]['id']).execute()
+    return {'status': 'bloqueio_movido', 'descricao': nome}
 
 
 @admin_bp.route('/api/matriz/reserva/<reserva_id>', methods=['GET'])

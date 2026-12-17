@@ -622,6 +622,82 @@ def _efetivar_cancelamento(reserva: dict, cancelado_por_admin: bool, reembolsar:
     }
 
 
+def remarcar_reserva_admin(reserva_id: str, consultorio_id: str, data: str, hora_inicio: str, avisar_medico: bool = True) -> dict:
+    """v161 (pedido do Paulo, 17/12/2026): o ADMINISTRADOR muda de lugar (sala/dia/horário) uma reserva por hora já
+    feita, sem mexer no saldo do médico (as horas e o valor cobrado continuam os mesmos) e sem gerar matriz nova.
+    Só reservas por hora (turno inteiro: cancelar e reservar de novo). Recusa se o destino não comporta TODAS as horas
+    seguidas, se já passou, se cai em regra fixa (domingo/sábado à noite/semana padrão), em bloqueio do admin ou em outra
+    reserva, e se a reserva tem consulta de paciente (Dora) marcada, que ficaria com dia/horário errado."""
+    from app.services import template_service
+    reserva = db.get_reserva_by_id(reserva_id)
+    if not reserva or reserva.get("status") == "cancelada":
+        raise ValueError("Reserva não encontrada ou já cancelada.")
+    if reserva.get("tipo_reserva") != "hora":
+        raise ValueError("Só dá para remarcar reservas por hora. Para mudar um turno inteiro, cancele e reserve de novo.")
+    qtd = int(reserva.get("quantidade_horas") or 1)
+    inicio_atual = _hora_inicio_da_reserva(reserva)
+    data_atual = str(reserva["data"])[:10]
+    if (reserva["consultorio_id"], data_atual, inicio_atual) == (consultorio_id, data, hora_inicio):
+        raise ValueError("O destino é o mesmo horário em que a reserva já está.")
+    horarios = template_service.horas_da_reserva_por_hora(hora_inicio, qtd)
+    if any(h not in template_service.HORARIOS_DO_DIA for h in horarios):
+        raise ValueError(f"A reserva tem {qtd} hora(s) seguida(s) e não cabe a partir das {hora_inicio}.")
+    _checar_data_nao_passada(data, hora_inicio)
+    if not template_service.verificar_disponibilidade(consultorio_id, data, horarios):
+        raise ConflitoDeReservaError("Um ou mais desses horários está indisponível pela regra fixa (fim de semana/semana padrão).")
+    cli = db.get_client()
+    if cli.table("matriz_reservas_admin").select("id").eq("consultorio_id", consultorio_id).eq("data", data) \
+            .in_("horario", horarios).execute().data:
+        raise ConflitoDeReservaError("Um ou mais desses horários está bloqueado pelo administrador. Desbloqueie antes.")
+    novo_fim = db.somar_horas(hora_inicio, qtd)
+    for o in cli.table("reservas").select("id,periodo,tipo_reserva,hora_inicio,hora_fim").eq("consultorio_id", consultorio_id) \
+            .eq("data", data).neq("status", "cancelada").execute().data:
+        if o["id"] == reserva_id:
+            continue
+        ini, fim = ((db.PERIODOS_HORARIOS[o["periodo"]]) if o["tipo_reserva"] == "turno" else (o.get("hora_inicio"), o.get("hora_fim")))
+        if not ini or not fim:
+            continue
+        if db._minutos(hora_inicio) < db._minutos(str(fim)[:5]) and db._minutos(str(ini)[:5]) < db._minutos(novo_fim):
+            raise ConflitoDeReservaError("Esse horário já tem outra reserva nesse consultório.")
+    try:
+        if cli.table("consultas_horista").select("id").eq("reserva_id", reserva_id).eq("status", "agendada").limit(1).execute().data:
+            raise ValueError("Essa reserva tem consulta de paciente marcada pela Dora. Cancele ou remarque a consulta primeiro.")
+    except ValueError:
+        raise
+    except Exception as e:  # tabela/coluna ausente: segue sem essa checagem
+        print(f"[reserva_service] remarcar: checagem de consultas da Dora ignorada ({e})")
+    try:
+        cli.table("reservas").update({"consultorio_id": consultorio_id, "data": data, "hora_inicio": hora_inicio,
+                                       "hora_fim": novo_fim}).eq("id", reserva_id).execute()
+    except Exception as e:
+        raise ConflitoDeReservaError(f"Não consegui mover para esse horário (conflito com outra reserva): {e}")
+    antes = {"consultorio_id": reserva["consultorio_id"], "data": data_atual, "hora_inicio": inicio_atual}
+    print(f"[remarcar] reserva {reserva_id}: {antes} -> {consultorio_id} {data} {hora_inicio} ({qtd}h)")
+    if avisar_medico:
+        _rodar_em_segundo_plano(_notificar_remarcacao_por_email, reserva["medico_id"], antes, consultorio_id, data, hora_inicio, novo_fim)
+    return {"reserva_id": reserva_id, "horas": qtd, "hora_fim": novo_fim}
+
+
+def _notificar_remarcacao_por_email(medico_id: str, antes: dict, consultorio_id: str, data: str, hora_inicio: str, hora_fim: str):
+    """E-mail ao médico avisando que a reserva dele foi remarcada pelo administrador (em segundo plano)."""
+    try:
+        medico = db.get_medico_by_id(medico_id)
+        if not (medico and medico.get("email")):
+            return
+        def _dia(d):
+            return f"{d[8:10]}/{d[5:7]}/{d[:4]}"
+        c_antes = db.get_consultorio_by_id(antes["consultorio_id"]) or {}
+        c_novo = db.get_consultorio_by_id(consultorio_id) or {}
+        corpo = (f"<p>Olá, {medico.get('nome') or ''}.</p>"
+                 f"<p>A Lifemax <b>remarcou</b> a sua reserva de consultório. As horas e o valor continuam os mesmos.</p>"
+                 f"<p><b>Antes:</b> {c_antes.get('nome', '')} — {_dia(antes['data'])} às {antes['hora_inicio']}<br>"
+                 f"<b>Agora:</b> {c_novo.get('nome', '')} — {_dia(data)}, das {hora_inicio} às {hora_fim}</p>"
+                 f"<p>Se esse novo horário não servir, fale com a Lifemax pelos canais de contato.</p>")
+        email_service.enviar_email([medico["email"]], "Sua reserva na Lifemax foi remarcada", corpo)
+    except Exception as e:
+        print(f"[reserva_service] Erro ao avisar remarcação: {e}")
+
+
 def _notificar_cancelamento_por_email(medico_id: str, reserva: dict):
     """E-mail de confirmação de cancelamento pro médico -- roda em
     background (ver _rodar_em_segundo_plano), não pode travar nem quebrar

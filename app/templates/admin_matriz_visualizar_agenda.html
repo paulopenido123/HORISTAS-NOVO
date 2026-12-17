@@ -109,6 +109,9 @@
   .aviso-modo { display: none; background: #FFF4E5; border: 1px solid #F2C27A; color: #7A4B00; border-radius: 8px;
     padding: 8px 12px; font-size: 12.5px; font-weight: 600; margin-bottom: 10px; }
   .aviso-modo.visivel { display: block; }
+  #lista-consultorios.modo-bloquear .slot-vago, #lista-consultorios.modo-desbloquear .bloco-reserva.bloqueado { cursor: pointer; outline-offset: -2px; }
+  #lista-consultorios.modo-bloquear .slot-vago:hover, #lista-consultorios.modo-desbloquear .bloco-reserva.bloqueado:hover { outline: 2px solid var(--coral); }
+  .btn-modo.bloquear.ativo, .btn-modo.desbloquear.ativo { background: #C62A1B; border-color: #C62A1B; color: #fff; }
   #lista-consultorios.modo-bloqueio .slot-vago,
   #lista-consultorios.modo-bloqueio .bloco-reserva.bloqueado { cursor: pointer; outline-offset: -2px; }
   #lista-consultorios.modo-bloqueio .slot-vago:hover,
@@ -205,12 +208,16 @@
     <button type="button" class="btn-modo" id="btn-modo-bloqueio" data-dica="Liga/desliga o modo de bloqueio. Com ele ligado, clique num horário livre para bloqueá-lo, ou num horário bloqueado para desbloqueá-lo." onclick="alternarModo('bloqueio')">Bloquear/desbloquear horários</button>
     <button type="button" class="btn-modo reservar" id="btn-modo-reservar" data-dica="Reservar um horário para um médico: ligue o botão e clique num horário livre. Você escolhe o médico e confirma." onclick="alternarModo('reservar')">Reservar</button>
     <button type="button" class="btn-modo cancelar" id="btn-modo-cancelar" data-dica="Cancelar uma reserva de médico: ligue o botão e clique no horário reservado. Você escolhe se devolve a hora ao médico e confirma." onclick="alternarModo('cancelar')">Cancelar</button>
+    {% if admin_total %}<button type="button" class="btn-modo bloquear" id="btn-modo-bloquear" data-dica="Bloquear (só Administrador): ligue e clique num horário livre para bloqueá-lo. Serve para casos pontuais, sem gerar matriz nova." onclick="alternarModo('bloquear')">Bloquear</button>
+    <button type="button" class="btn-modo desbloquear" id="btn-modo-desbloquear" data-dica="Desbloquear (só Administrador): ligue e clique num horário bloqueado (inclusive os marcados pela Matriz) para liberá-lo. Serve para casos pontuais." onclick="alternarModo('desbloquear')">Desbloquear</button>{% endif %}
     {% if admin_total %}<button type="button" class="btn-modo remarcar" id="btn-modo-remarcar" data-dica="Remarcar (só Administrador): mude de lugar uma reserva de médico ou um horário marcado/bloqueado pela Matriz, sem gerar matriz nova. Ligue o botão, clique no horário que quer mudar e depois num horário livre de destino." onclick="alternarModo('remarcar')">Remarcar</button>{% endif %}
     <span class="muted" style="font-size:12.5px;color:var(--muted)">O círculo verde sobre cada dia oculta/exibe aquele dia para os médicos.</span>
   </div>
   <div class="aviso-modo" id="aviso-modo">Modo bloquear/desbloquear ligado: clique num horário <strong>livre</strong> para bloquear ou num horário <strong>bloqueado</strong> para desbloquear. Clique no botão de novo para sair.</div>
   <div class="aviso-modo" id="aviso-modo-reservar">Modo <strong>Reservar</strong> ligado: clique num horário <strong>livre</strong> (verde) para escolher o médico. Clique em "Reservar" de novo para sair.</div>
   <div class="aviso-modo" id="aviso-modo-remarcar"></div>
+  <div class="aviso-modo" id="aviso-modo-bloquear">Modo <strong>Bloquear</strong> ligado: clique num horário <strong>livre</strong> para bloqueá-lo. Clique em "Bloquear" de novo para sair.</div>
+  <div class="aviso-modo" id="aviso-modo-desbloquear">Modo <strong>Desbloquear</strong> ligado: clique num horário <strong>bloqueado</strong> (cinza) para liberá-lo. Clique em "Desbloquear" de novo para sair.</div>
   <div class="aviso-modo" id="aviso-modo-cancelar">Modo <strong>Cancelar</strong> ligado: clique num horário <strong>reservado</strong> por um médico (azul) para cancelar a reserva. Clique em "Cancelar" de novo para sair.</div>
 
   <button type="button" class="seta-agenda esq" id="seta-esq" aria-label="Voltar 3 dias" data-dica="Move todas as salas 3 dias para trás." onclick="moverAgenda(-1)">&#10094;</button>
@@ -496,7 +503,8 @@ function alternarModo(nome) {
   modoBloqueio = modoAtual === 'bloqueio';
   const lista = document.getElementById('lista-consultorios');
   [['bloqueio', 'btn-modo-bloqueio', 'aviso-modo'], ['reservar', 'btn-modo-reservar', 'aviso-modo-reservar'],
-   ['cancelar', 'btn-modo-cancelar', 'aviso-modo-cancelar'], ['remarcar', 'btn-modo-remarcar', 'aviso-modo-remarcar']].forEach(([m, btn, aviso]) => {
+   ['cancelar', 'btn-modo-cancelar', 'aviso-modo-cancelar'], ['remarcar', 'btn-modo-remarcar', 'aviso-modo-remarcar'],
+   ['bloquear', 'btn-modo-bloquear', 'aviso-modo-bloquear'], ['desbloquear', 'btn-modo-desbloquear', 'aviso-modo-desbloquear']].forEach(([m, btn, aviso]) => {
     if (!document.getElementById(btn)) return;   // secretária não tem o botão Remarcar
     document.getElementById(btn).classList.toggle('ativo', modoAtual === m);
     document.getElementById(aviso).classList.toggle('visivel', modoAtual === m);
@@ -604,6 +612,13 @@ listaEvento.addEventListener('click', (e) => {
   const el = _celulaDoEvento(e);
   if (!el) return;
   if (modoAtual === 'bloqueio') clicarCelula(el);
+  else if (modoAtual === 'bloquear') {
+    if (el.dataset.tipo === 'livre') clicarCelula(el);
+    else avisar(el.dataset.tipo === 'reservado' ? `Esse horário tem reserva de ${el.dataset.nome}. Cancele a reserva antes de bloquear.` : 'Esse horário já está bloqueado. Para liberar, use o botão Desbloquear.', true);
+  } else if (modoAtual === 'desbloquear') {
+    if (el.dataset.tipo === 'bloqueado') clicarCelula(el);
+    else avisar(el.dataset.tipo === 'reservado' ? `Esse horário tem reserva de ${el.dataset.nome}, não é um bloqueio. Use Cancelar.` : 'Esse horário já está livre. Para bloquear, use o botão Bloquear.', true);
+  }
   else if (modoAtual === 'reservar') {
     if (el.dataset.tipo === 'livre' || (PODE_REMARCAR && el.dataset.tipo === 'bloqueado')) abrirReservar(el);
     else avisar(el.dataset.tipo === 'reservado' ? `Esse horário já tem reserva de ${el.dataset.nome}.` : 'Esse horário está bloqueado pelo administrador. Desbloqueie antes de reservar.', true);

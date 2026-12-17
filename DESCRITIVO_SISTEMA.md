@@ -480,6 +480,9 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v162
+- **Botões "Bloquear" e "Desbloquear" separados, só Administrador**, na Matriz > Visualizar agenda (pedido do Paulo, 17/12/2026; casos pontuais, sem gerar matriz nova). "Bloquear" só age em horário livre; "Desbloquear" só age em horário bloqueado, inclusive os marcados pela Matriz (com nome de médico). Reserva de médico não é afetada (usar Cancelar). O botão antigo "Bloquear/desbloquear horários" continua para Administrador e secretária. Usa a mesma rota de antes (`/admin/api/matriz/celula/bloquear`). Só tela; sem SQL.
+
 ## v161
 - **Remarcar e agendar sobre a Matriz — só Administrador** (pedido do Paulo, 17/12/2026), na tela *Matriz > Visualizar agenda*, sem gerar matriz nova (ocasiões pontuais). A secretária não vê o botão e o servidor também a barra.
   - **Botão "Remarcar"**: liga o modo, clica no que quer mudar (reserva de médico por hora, ou horário bloqueado/marcado pela Matriz) e depois num horário **livre** de destino (pode ser outra sala ou outro dia; setas funcionam; Esc cancela). Confirma numa janela; reserva de médico pode avisar por e-mail (marcado por padrão). Horas e saldo do médico **não mudam**. Bloqueio da Matriz leva junto o nome.

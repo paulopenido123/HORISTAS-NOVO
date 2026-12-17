@@ -140,6 +140,11 @@
   #menu-nome button.principal { background: var(--teal); border-color: var(--teal); color: #fff; }
   .btn-modo.reservar.ativo { background: #0EA5A0; border-color: #0EA5A0; }
   .btn-modo.cancelar.ativo { background: #B2402B; border-color: #B2402B; }
+  .btn-modo.remarcar.ativo { background: #0B3A57; border-color: #0B3A57; }
+  #lista-consultorios.modo-remarcar .bloco-reserva, #lista-consultorios.modo-remarcar .slot-vago { cursor: pointer; }
+  #lista-consultorios.modo-remarcar .bloco-reserva:hover, #lista-consultorios.modo-remarcar .slot-vago:hover { outline: 2px solid #0B3A57; outline-offset: -2px; }
+  .origem-remarcar { outline: 3px solid #0B3A57 !important; outline-offset: -3px; box-shadow: 0 0 0 3px rgba(14,165,160,.45); }
+  #lista-consultorios.modo-reservar .bloco-reserva.bloqueado { cursor: pointer; }
   #lista-consultorios.modo-reservar .slot-vago { cursor: pointer; }
   #lista-consultorios.modo-reservar .slot-vago:hover { outline: 2px solid #0EA5A0; outline-offset: -2px; }
   #lista-consultorios.modo-cancelar .bloco-reserva.reservado { cursor: pointer; }
@@ -179,7 +184,7 @@
 <div class="container">
   <a href="{{ url_for('admin.matriz') if admin_total else url_for('admin.dashboard') }}" data-dica="{{ 'Volta para a tela da Matriz de Agendamento.' if admin_total else 'Volta para o painel.' }}" class="btn-admin-acao" style="text-decoration:none; display:inline-flex; align-items:center; margin-bottom:12px;">← Voltar</a>
   <h1>Visualizar agenda</h1>
-  <p class="subtitulo">Agenda completa com todos os dias que já têm matriz replicada. Use as setas dos lados (3 dias de cada vez, em todas as salas ao mesmo tempo) ou a barra de rolagem horizontal para ver os outros dias. Clique com o <strong>botão direito</strong> num horário para dar o nome do médico que vai usá-lo.</p>
+  <p class="subtitulo">Agenda completa com todos os dias que já têm matriz replicada. Use as setas dos lados (3 dias de cada vez, em todas as salas ao mesmo tempo) ou a barra de rolagem horizontal para ver os outros dias. Clique com o <strong>botão direito</strong> num horário para dar o nome do médico que vai usá-lo.{% if admin_total %} Com <strong>Remarcar</strong> você muda uma reserva ou um horário da Matriz de lugar, e com <strong>Reservar</strong> pode agendar um médico num horário bloqueado pela Matriz — tudo pontual, sem gerar matriz nova.{% endif %}</p>
 
   <div class="barra-controles">
     <div class="legenda">
@@ -200,10 +205,12 @@
     <button type="button" class="btn-modo" id="btn-modo-bloqueio" data-dica="Liga/desliga o modo de bloqueio. Com ele ligado, clique num horário livre para bloqueá-lo, ou num horário bloqueado para desbloqueá-lo." onclick="alternarModo('bloqueio')">Bloquear/desbloquear horários</button>
     <button type="button" class="btn-modo reservar" id="btn-modo-reservar" data-dica="Reservar um horário para um médico: ligue o botão e clique num horário livre. Você escolhe o médico e confirma." onclick="alternarModo('reservar')">Reservar</button>
     <button type="button" class="btn-modo cancelar" id="btn-modo-cancelar" data-dica="Cancelar uma reserva de médico: ligue o botão e clique no horário reservado. Você escolhe se devolve a hora ao médico e confirma." onclick="alternarModo('cancelar')">Cancelar</button>
+    {% if admin_total %}<button type="button" class="btn-modo remarcar" id="btn-modo-remarcar" data-dica="Remarcar (só Administrador): mude de lugar uma reserva de médico ou um horário marcado/bloqueado pela Matriz, sem gerar matriz nova. Ligue o botão, clique no horário que quer mudar e depois num horário livre de destino." onclick="alternarModo('remarcar')">Remarcar</button>{% endif %}
     <span class="muted" style="font-size:12.5px;color:var(--muted)">O círculo verde sobre cada dia oculta/exibe aquele dia para os médicos.</span>
   </div>
   <div class="aviso-modo" id="aviso-modo">Modo bloquear/desbloquear ligado: clique num horário <strong>livre</strong> para bloquear ou num horário <strong>bloqueado</strong> para desbloquear. Clique no botão de novo para sair.</div>
   <div class="aviso-modo" id="aviso-modo-reservar">Modo <strong>Reservar</strong> ligado: clique num horário <strong>livre</strong> (verde) para escolher o médico. Clique em "Reservar" de novo para sair.</div>
+  <div class="aviso-modo" id="aviso-modo-remarcar"></div>
   <div class="aviso-modo" id="aviso-modo-cancelar">Modo <strong>Cancelar</strong> ligado: clique num horário <strong>reservado</strong> por um médico (azul) para cancelar a reserva. Clique em "Cancelar" de novo para sair.</div>
 
   <button type="button" class="seta-agenda esq" id="seta-esq" aria-label="Voltar 3 dias" data-dica="Move todas as salas 3 dias para trás." onclick="moverAgenda(-1)">&#10094;</button>
@@ -258,7 +265,9 @@ let bloqSet = new Set();      // "consultorio|dia_semana|hora"
 let ocupacao = {};            // "consultorio|data|hora" -> {nome, bloqueado}
 let ocultosSet = new Set();   // datas ocultas para os médicos
 let modoBloqueio = false;
-let modoAtual = null;   // null | 'bloqueio' | 'reservar' | 'cancelar'
+let modoAtual = null;   // null | 'bloqueio' | 'reservar' | 'cancelar' | 'remarcar'
+const PODE_REMARCAR = {{ 'true' if admin_total else 'false' }};   // v161: Remarcar e agendar sobre horário da Matriz: só Administrador
+let remarcarOrigem = null;   // {c, dt, h, tipo, nome, rid?, qtd?, chave}
 
 function csrfHeader() {
   return { 'X-CSRFToken': document.querySelector('meta[name=csrf-token]').content };
@@ -357,8 +366,9 @@ function htmlCelula(consultorioId, dataIso, hora) {
   const attrs = `data-c="${consultorioId}" data-dt="${dataIso}" data-h="${hora}"`;
   if (ocupado) {
     const classe = ocupado.bloqueado ? 'bloqueado' : 'reservado';
+    const ehOrigem = remarcarOrigem && ((remarcarOrigem.rid && ocupado.rid === remarcarOrigem.rid) || (!remarcarOrigem.rid && `${consultorioId}|${dataIso}|${hora}` === remarcarOrigem.chave));
     const rotulo = ocupado.bloqueado ? (ocupado.nome || 'Bloqueado') : ocupado.nome;
-    return `<div class="bloco-reserva ${classe}" style="top:${top}px; height:${altura}px;" ${attrs} data-tipo="${classe}" data-nome="${_esc(ocupado.nome)}"${ocupado.rid ? ` data-rid="${ocupado.rid}"` : ''}>
+    return `<div class="bloco-reserva ${classe}${ehOrigem ? ' origem-remarcar' : ''}" style="top:${top}px; height:${altura}px;" ${attrs} data-tipo="${classe}" data-nome="${_esc(ocupado.nome)}"${ocupado.rid ? ` data-rid="${ocupado.rid}"` : ''}>
       <div class="h">${hora}</div><div class="nome">${_esc(rotulo)}</div>
     </div>`;
   }
@@ -486,11 +496,14 @@ function alternarModo(nome) {
   modoBloqueio = modoAtual === 'bloqueio';
   const lista = document.getElementById('lista-consultorios');
   [['bloqueio', 'btn-modo-bloqueio', 'aviso-modo'], ['reservar', 'btn-modo-reservar', 'aviso-modo-reservar'],
-   ['cancelar', 'btn-modo-cancelar', 'aviso-modo-cancelar']].forEach(([m, btn, aviso]) => {
+   ['cancelar', 'btn-modo-cancelar', 'aviso-modo-cancelar'], ['remarcar', 'btn-modo-remarcar', 'aviso-modo-remarcar']].forEach(([m, btn, aviso]) => {
+    if (!document.getElementById(btn)) return;   // secretária não tem o botão Remarcar
     document.getElementById(btn).classList.toggle('ativo', modoAtual === m);
     document.getElementById(aviso).classList.toggle('visivel', modoAtual === m);
     lista.classList.toggle('modo-' + m, modoAtual === m);
   });
+  cancelarRemarcar();
+  if (modoAtual === 'remarcar') textoAvisoRemarcar();
   fecharMenuNome();
 }
 
@@ -592,8 +605,10 @@ listaEvento.addEventListener('click', (e) => {
   if (!el) return;
   if (modoAtual === 'bloqueio') clicarCelula(el);
   else if (modoAtual === 'reservar') {
-    if (el.dataset.tipo === 'livre') abrirReservar(el);
+    if (el.dataset.tipo === 'livre' || (PODE_REMARCAR && el.dataset.tipo === 'bloqueado')) abrirReservar(el);
     else avisar(el.dataset.tipo === 'reservado' ? `Esse horário já tem reserva de ${el.dataset.nome}.` : 'Esse horário está bloqueado pelo administrador. Desbloqueie antes de reservar.', true);
+  } else if (modoAtual === 'remarcar') {
+    clicarRemarcar(el);
   } else if (modoAtual === 'cancelar') {
     if (el.dataset.tipo === 'reservado' && el.dataset.rid) abrirCancelar(el);
     else avisar('Clique num horário reservado por um médico (azul) para cancelar.', true);
@@ -606,7 +621,7 @@ listaEvento.addEventListener('contextmenu', (e) => {
   abrirMenuNome(el, e.clientX, e.clientY);
 });
 document.addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') { fecharMenuNome(); fecharModalAcao(); }
+  if (e.key === 'Escape') { fecharMenuNome(); fecharModalAcao(); if (remarcarOrigem) { cancelarRemarcar(); textoAvisoRemarcar(); } }
   if (e.key === 'Enter' && celulaDoMenu && document.activeElement === document.getElementById('menu-nome-input')) {
     salvarNome(document.getElementById('menu-nome-input').value);
   }
@@ -672,10 +687,11 @@ document.getElementById('modal-acao-fundo').addEventListener('mousedown', (e) =>
 let reservaEmAndamento = null;   // { c, dt, h, debitar }
 
 async function abrirReservar(el) {
-  reservaEmAndamento = { c: el.dataset.c, dt: el.dataset.dt, h: el.dataset.h, debitar: true };
+  reservaEmAndamento = { c: el.dataset.c, dt: el.dataset.dt, h: el.dataset.h, debitar: true, bloqueado: el.dataset.tipo === 'bloqueado', nomeBloq: el.dataset.nome || '' };
   const r = reservaEmAndamento;
   abrirModalAcao(`<h3>Reservar horário</h3>
     <div class="sub">${_esc(nomeConsultorio(r.c))} — ${_dataBR(r.dt)} às ${r.h}</div>
+    ${r.bloqueado ? `<div class="aviso-prazo">Este horário está bloqueado pela Matriz${r.nomeBloq ? ' (' + _esc(r.nomeBloq) + ')' : ''}. Ao confirmar, o bloqueio sai e a reserva do médico entra no lugar.</div>` : ''}
     <input type="text" id="busca-medico" placeholder="Buscar médico por nome" autocomplete="off" oninput="filtrarMedicos()">
     <div class="lista-medicos-modal" id="lista-medicos-modal"><div style="padding:12px;color:var(--muted)">Carregando médicos...</div></div>
     <label class="caixa-opcao"><input type="checkbox" id="opt-debitar" checked onchange="reservaEmAndamento.debitar = this.checked"> Debitar no saldo de horas do cliente</label>
@@ -713,7 +729,7 @@ function escolherMedico(id) {
       <b>Dia:</b> ${_dataBR(r.dt)}<br><b>Horário:</b> ${r.h}<br>
       <b>Saldo de horas a ser debitado:</b> ${debitoTxt}<br><b>Saldo atual do médico:</b> ${m.saldo_horas}h</div>
     <div class="botoes-modal">
-      <button type="button" onclick="abrirReservar({dataset:{c:'${r.c}',dt:'${r.dt}',h:'${r.h}'}})">Voltar</button>
+      <button type="button" onclick="abrirReservar({dataset:{c:'${r.c}',dt:'${r.dt}',h:'${r.h}',tipo:'${r.bloqueado ? 'bloqueado' : 'livre'}',nome:'${_esc(r.nomeBloq || '')}'}})">Voltar</button>
       <button type="button" class="principal" id="btn-confirmar-acao" onclick="confirmarReserva()">Confirmar</button>
     </div>`);
 }
@@ -723,7 +739,7 @@ async function confirmarReserva() {
   const btn = document.getElementById('btn-confirmar-acao');
   btn.disabled = true;
   try {
-    const x = await chamarApi('/admin/api/matriz/reservar', { medico_id: r.medico.id, consultorio_id: r.c, data: r.dt, horario: r.h, debitar: r.debitar });
+    const x = await chamarApi('/admin/api/matriz/reservar', { medico_id: r.medico.id, consultorio_id: r.c, data: r.dt, horario: r.h, debitar: r.debitar, liberar_bloqueio: !!r.bloqueado });
     ocupacao[`${r.c}|${r.dt}|${r.h}`] = { nome: r.medico.nome, bloqueado: false, rid: x.reserva_id };
     repintarCelula(r.c, r.dt, r.h);
     if (listaMedicosCache) {
@@ -731,7 +747,94 @@ async function confirmarReserva() {
       if (m && typeof x.saldo_horas === 'number') m.saldo_horas = x.saldo_horas;
     }
     fecharModalAcao();
-    avisar(`Horário reservado para ${r.medico.nome}` + (x.debitado ? ' (1 hora debitada).' : ' (sem débito).'));
+    avisar(`Horário reservado para ${r.medico.nome}` + (x.debitado ? ' (1 hora debitada).' : ' (sem débito).') + (x.bloqueio_liberado ? ' O bloqueio da Matriz foi retirado.' : ''));
+  } catch (err) {
+    btn.disabled = false;
+    avisar(err.message, true);
+  }
+}
+
+// ---- Remarcar (v161, só Administrador) -----------------------------------------------
+
+function _repintarOrigem() {
+  if (!remarcarOrigem) return;
+  if (remarcarOrigem.rid) {
+    Object.keys(ocupacao).filter(k => ocupacao[k].rid === remarcarOrigem.rid).forEach(k => { const [c, d, h] = k.split('|'); repintarCelula(c, d, h); });
+  } else repintarCelula(remarcarOrigem.c, remarcarOrigem.dt, remarcarOrigem.h);
+}
+function cancelarRemarcar() {
+  const t = remarcarOrigem; remarcarOrigem = null;
+  if (!t) return;
+  if (t.rid) Object.keys(ocupacao).filter(k => ocupacao[k].rid === t.rid).forEach(k => { const [c, d, h] = k.split('|'); repintarCelula(c, d, h); });
+  else repintarCelula(t.c, t.dt, t.h);
+}
+function textoAvisoRemarcar() {
+  const el = document.getElementById('aviso-modo-remarcar'); if (!el) return;
+  if (!remarcarOrigem) el.innerHTML = 'Modo <strong>Remarcar</strong> ligado: clique no horário que quer mudar — uma <strong>reserva de médico</strong> (azul) ou um horário <strong>bloqueado/marcado pela Matriz</strong> (cinza). Clique em "Remarcar" de novo para sair.';
+  else {
+    const o = remarcarOrigem;
+    const quem = o.tipo === 'reservado' ? `reserva de <strong>${_esc(o.nome)}</strong> (${o.qtd}h, das ${o.h})` : `horário bloqueado${o.nome ? ' de <strong>' + _esc(o.nome) + '</strong>' : ''}`;
+    el.innerHTML = `Mudando: ${quem} — ${_esc(nomeConsultorio(o.c))}, ${_dataBR(o.dt)}. Agora clique num horário <strong>livre</strong> (verde) de destino${o.qtd > 1 ? ' (será o horário de início; precisa caber ' + o.qtd + ' horas seguidas)' : ''}. Pode usar as setas para ir a outro dia. <strong>Esc</strong> cancela.`;
+  }
+  el.classList.add('visivel');
+}
+function clicarRemarcar(el) {
+  const tipo = el.dataset.tipo;
+  if (!remarcarOrigem) {
+    if (tipo === 'livre') { avisar('Primeiro clique no horário que quer mudar (reservado por médico ou bloqueado pela Matriz).', true); return; }
+    const o = { c: el.dataset.c, dt: el.dataset.dt, h: el.dataset.h, tipo, nome: el.dataset.nome || '', chave: `${el.dataset.c}|${el.dataset.dt}|${el.dataset.h}` };
+    if (tipo === 'reservado') {
+      const rv = (gradeAtual.reservas || []).find(x => x.id === el.dataset.rid);
+      if (!rv || rv.tipo_reserva !== 'hora' || !rv.hora_inicio) { avisar('Só reservas por hora podem ser remarcadas. Para mudar um turno inteiro, cancele e reserve de novo.', true); return; }
+      Object.assign(o, { rid: rv.id, qtd: rv.quantidade_horas || 1, h: rv.hora_inicio.slice(0, 5), c: rv.consultorio_id, dt: String(rv.data).slice(0, 10) });
+    }
+    remarcarOrigem = o; _repintarOrigem(); textoAvisoRemarcar();
+    return;
+  }
+  if (tipo !== 'livre') { avisar('Escolha um horário LIVRE (verde) como destino. Para trocar o que vai mudar, aperte Esc.', true); return; }
+  abrirConfirmarRemarcar(el);
+}
+function abrirConfirmarRemarcar(el) {
+  const o = remarcarOrigem, d = { c: el.dataset.c, dt: el.dataset.dt, h: el.dataset.h };
+  const seq = horasSeguidas(d.h, o.qtd || 1);
+  const cabe = seq.every(x => HORARIOS.includes(x));
+  const horasTxt = o.qtd > 1 ? `das ${d.h} às ${somarUmaHora(seq[seq.length - 1])} (${o.qtd}h seguidas${cabe ? '' : ' — NÃO CABE aqui'})` : `às ${d.h}`;
+  const oque = o.tipo === 'reservado' ? `Reserva de <b>${_esc(o.nome)}</b>` : `Horário bloqueado${o.nome ? ' de <b>' + _esc(o.nome) + '</b>' : ''}`;
+  abrirModalAcao(`<h3>Confirmar remarcação</h3>
+    <div class="resumo-acao"><b>${oque}</b><br>
+      <b>De:</b> ${_esc(nomeConsultorio(o.c))} — ${_dataBR(o.dt)} às ${o.h}<br>
+      <b>Para:</b> ${_esc(nomeConsultorio(d.c))} — ${_dataBR(d.dt)} ${horasTxt}<br>
+      ${o.tipo === 'reservado' ? 'As horas e o saldo do médico <b>não mudam</b>.' : 'O bloqueio (e o nome) passa para o novo horário.'}</div>
+    ${o.tipo === 'reservado' ? '<label class="caixa-opcao"><input type="checkbox" id="opt-avisar" checked> Avisar o médico por e-mail</label>' : ''}
+    <div class="botoes-modal"><button type="button" onclick="fecharModalAcao()">Voltar</button>
+      <button type="button" class="principal" id="btn-confirmar-acao" onclick="confirmarRemarcar('${d.c}','${d.dt}','${d.h}')">Confirmar</button></div>`);
+}
+function horasSeguidas(h, qtd) { const m0 = _minutosDeHora(h); return Array.from({ length: qtd }, (_, i) => { const m = m0 + i * 60; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }); }
+function somarUmaHora(h) { const m = _minutosDeHora(h) + 60; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}`; }
+async function confirmarRemarcar(c, dt, h) {
+  const o = remarcarOrigem; if (!o) return;
+  const btn = document.getElementById('btn-confirmar-acao'); btn.disabled = true;
+  const avisarBox = document.getElementById('opt-avisar');
+  try {
+    const corpo = { destino: { consultorio_id: c, data: dt, horario: h } };
+    if (o.rid) { corpo.reserva_id = o.rid; corpo.avisar_medico = avisarBox ? avisarBox.checked : true; }
+    else corpo.origem = { consultorio_id: o.c, data: o.dt, horario: o.h };
+    await chamarApi('/admin/api/matriz/remarcar', corpo);
+    const antigas = o.rid ? Object.keys(ocupacao).filter(k => ocupacao[k].rid === o.rid) : [o.chave];
+    if (o.rid) {
+      const rv = (gradeAtual.reservas || []).find(x => x.id === o.rid);
+      if (rv) { rv.consultorio_id = c; rv.data = dt; rv.hora_inicio = h; }
+      montarOcupacao();
+    } else {
+      delete ocupacao[o.chave];
+      ocupacao[`${c}|${dt}|${h}`] = { nome: o.nome, bloqueado: true };
+    }
+    remarcarOrigem = null;
+    const novas = [];
+    if (o.rid) { horasSeguidas(h, o.qtd || 1).forEach(x => novas.push(`${c}|${dt}|${x}`)); } else novas.push(`${c}|${dt}|${h}`);
+    [...new Set([...antigas, ...novas])].forEach(k => { const [cc, dd, hh] = k.split('|'); repintarCelula(cc, dd, hh); });
+    fecharModalAcao(); textoAvisoRemarcar();
+    avisar('Remarcado com sucesso. Pode escolher o próximo horário para mudar.');
   } catch (err) {
     btn.disabled = false;
     avisar(err.message, true);

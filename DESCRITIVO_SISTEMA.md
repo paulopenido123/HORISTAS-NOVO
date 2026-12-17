@@ -480,6 +480,15 @@ Dora API; tryout · 23–24/09: cadastro obrigatório em vez de liberação manu
 - Menu do admin: novo item "Visualizar agenda" à direita de "Usuários" (também no dashboard). A secretária o acessa (e só o que ele precisa: grade, intervalo, bloquear/nomear horário, ocultar dia); "Gerar Matriz" e suas APIs (template, replicar, relatório, replicações, desfazer) passaram a ser só do Administrador.
 - Página inicial: Consultórios, Entrar, Primeiro acesso e Acesso administrativo com o mesmo tamanho e cor (2x2 no celular).
 
+## v161
+- **Remarcar e agendar sobre a Matriz — só Administrador** (pedido do Paulo, 17/12/2026), na tela *Matriz > Visualizar agenda*, sem gerar matriz nova (ocasiões pontuais). A secretária não vê o botão e o servidor também a barra.
+  - **Botão "Remarcar"**: liga o modo, clica no que quer mudar (reserva de médico por hora, ou horário bloqueado/marcado pela Matriz) e depois num horário **livre** de destino (pode ser outra sala ou outro dia; setas funcionam; Esc cancela). Confirma numa janela; reserva de médico pode avisar por e-mail (marcado por padrão). Horas e saldo do médico **não mudam**. Bloqueio da Matriz leva junto o nome.
+  - **Reservar sobre horário bloqueado pela Matriz** (modo Reservar): o Administrador clica no horário cinza, escolhe o médico e o bloqueio sai e a reserva entra no lugar (se algo falhar, o bloqueio volta).
+  - **Bloquear/desbloquear e Reservar/Cancelar** já existiam e continuam iguais.
+  - Recusas: turno inteiro (cancelar e reservar de novo), destino que não comporta as N horas seguidas, data passada, regra fixa (domingo/sábado noite/etc.), destino bloqueado ou já reservado, e reserva com consulta de paciente da Dora marcada.
+  - Limite conhecido: o evento do Google Agenda do médico **não** é atualizado na remarcação.
+  - Rotas: `POST /admin/api/matriz/remarcar` (`api_matriz_remarcar`, `@_admin_total`), `api_matriz_reservar` aceita `liberar_bloqueio`; serviço `reserva_service.remarcar_reserva_admin`. Sem SQL.
+
 ## v160
 - Painel do médico: cartão de divulgação da Dora refeito conforme o modelo do Paulo (foto com selo do WhatsApp, etiquetas NOVIDADE e 100% GRÁTIS, título "Conheça a Dora, sua secretária virtual no WhatsApp", 3 vantagens, botão "Quero conhecer a Dora" e link "Ver como funciona" → manual da Dora). **O cartão some para quem já habilitou a Dora** (contrato aceito); o Quadro de avisos com as consultas da Dora continua. Só visual; sem SQL.
 
